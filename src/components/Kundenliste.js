@@ -64,7 +64,9 @@ const Kundenliste = (props) => {
                 innereien={kundenObj.innereien}
                 gewicht={kundenObj.gewicht}
                 notiz={kundenObj.notiz}
-                preis={kundenObj.preis} 
+                zusatzBezeichnung={kundenObj.zusatzBezeichnung}
+                zusatzPreis={kundenObj.zusatzPreis}
+                preis={kundenObj.preis}
                 abholung={kundenObj.abholung} 
                 bezahlt={kundenObj.bezahlt} 
                 zeilen={kundenObj.zeilen}
@@ -96,7 +98,7 @@ const Kundenliste = (props) => {
     props.selectedKunden.forEach((id) => {
         const kundenObj = props.kunden[id]
         if (kundenObj){
-            ausgewählteGesamtpreis += berechnePreis(sumZeilen(kundenObj.zeilen), props.kilopreis)
+            ausgewählteGesamtpreis += berechnePreis(sumZeilen(kundenObj.zeilen), props.kilopreis) + (parseFloat(kundenObj.zusatzPreis) || 0)
         }
     })
 

@@ -231,6 +231,8 @@ class Huhn extends Component {
                         "innereien":0,
                         "abholung":1,
                         "notiz":"",
+                        "zusatzBezeichnung":"",
+                        "zusatzPreis":0,
                         "bezahlt":false,
                         "zeilen":[]
                     }

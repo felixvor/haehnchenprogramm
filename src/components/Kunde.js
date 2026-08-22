@@ -170,6 +170,8 @@ const Bestellung = (props) => {
     const [innereien, setInnereien] = useState(props.innereien);
     const [abholung, setAbholung] = useState(props.abholung);
     const [notiz, setNotiz] = useState(props.notiz);
+    const [zusatzBezeichnung, setZusatzBezeichnung] = useState(props.zusatzBezeichnung || "");
+    const [zusatzPreis, setZusatzPreis] = useState(props.zusatzPreis || 0);
 
     const setAbholungHanlder = (e) => {
         if (e === props.bezErsterTag){
@@ -182,7 +184,7 @@ const Bestellung = (props) => {
     const saveButtonClicked = (e) => {
         e.preventDefault();
 
-        const nums = [parseInt(ganze), parseFloat(halbe), parseFloat(viertel), parseInt(innereien)]
+        const nums = [parseInt(ganze), parseFloat(halbe), parseFloat(viertel), parseInt(innereien), parseFloat(zusatzPreis || 0)]
         let error = false
         nums.forEach((num) => {
             if (isNaN(num)){
@@ -190,7 +192,7 @@ const Bestellung = (props) => {
                 error = true
             }
         })
-        
+
         if(error){
             return
         }
@@ -198,7 +200,7 @@ const Bestellung = (props) => {
 
 
         props.customerOrderChanged(
-            props.id, 
+            props.id,
             {
                 "ganze":parseInt(ganze),
                 "halbe":parseFloat(halbe),
@@ -206,7 +208,9 @@ const Bestellung = (props) => {
                 "innereien":parseInt(innereien),
                 "abholung":abholung,
                 "notiz":notiz,
-            }, 
+                "zusatzBezeichnung":zusatzBezeichnung,
+                "zusatzPreis":parseFloat(zusatzPreis || 0),
+            },
             saveButtonCallback
         )
     }
@@ -287,6 +291,36 @@ const Bestellung = (props) => {
                         </Col> */}
 
                     </Form.Row>
+                </Col>
+            </Row>
+            <Row style={{"paddingTop":"15px"}}>
+                <Col lg={2} style={{"paddingTop": "8px"}}>
+                    <h5>Zusatz:</h5>
+                </Col>
+                <Col lg={4}>
+                    <Form.Control
+                        type="text"
+                        placeholder="z.B. Lammfleisch, Hack, Honig"
+                        value={zusatzBezeichnung}
+                        onChange={e => setZusatzBezeichnung(e.target.value)}
+                        onBlur={e => saveButtonClicked(e)}
+                        onKeyDown={handleKeypress}
+                    />
+                </Col>
+                <Col lg={2}>
+                    <InputGroup>
+                        <Form.Control
+                            style={{"WebkitAppearance": "none", "MozAppearance":"textfield"}}
+                            type="number" step="0.01"
+                            value={zusatzPreis}
+                            onChange={e => setZusatzPreis(e.target.value)}
+                            onBlur={e => saveButtonClicked(e)}
+                            onKeyDown={handleKeypress}
+                        />
+                        <InputGroup.Append>
+                            <InputGroup.Text>€</InputGroup.Text>
+                        </InputGroup.Append>
+                    </InputGroup>
                 </Col>
             </Row>
         </Form>
@@ -553,6 +587,8 @@ const Kunde = (props) => {
     }
 
     let gewichtSum = sumZeilen(props.zeilen)
+    let zusatzPreis = parseFloat(props.zusatzPreis) || 0
+    let haehnchenPreis = berechnePreis(gewichtSum, props.kilopreis)
 
     // If the row that was just created is a new one, open it with onclick simulation
     useEffect(() => {
@@ -616,7 +652,13 @@ const Kunde = (props) => {
                         <p>Gewicht:</p><p> <span style={{"fontWeight": "bold"}}>{gewichtSum.toLocaleString('de-DE')+" g" }</span></p>
                     </Col>
                     <Col lg={1}>
-                        <p>Summe:</p><p> <span style={{"fontWeight": "bold"}}>{berechnePreis(gewichtSum, props.kilopreis).toFixed(2).toLocaleString('de-DE') + " €"}</span></p>
+                        <p>Summe:</p><p> <span style={{"fontWeight": "bold"}}>{haehnchenPreis.toFixed(2).toLocaleString('de-DE') + " €"}</span></p>
+                        {zusatzPreis > 0 &&
+                            <p style={{"fontSize":"0.85em", "color":"#666"}}>
+                                + {zusatzPreis.toFixed(2)}€ Zusatz<br/>
+                                = <b>{(haehnchenPreis + zusatzPreis).toFixed(2)}€ Gesamt</b>
+                            </p>
+                        }
                     </Col>
                     <Col lg={1}>
                         <p>Bezahlt: </p> {props.bezahlt?<img src={paid} alt="Ja" width="33"></img>:<img src={unpaid} alt="Nein" width="30"></img>}
