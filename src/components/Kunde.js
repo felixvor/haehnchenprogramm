@@ -5,6 +5,7 @@ import chicken_quart from "../assets/chicken_quart.png"
 import paid from "../assets/paid.png"
 import unpaid from "../assets/unpaid.png"
 import simulateMouseClick from "../utils/EventSimulator.js"
+import { sumZeilen, berechnePreis } from "../utils/preis.js"
 import { Row, Col,Button, ButtonGroup, ToggleButton, Card, Accordion, Table, Form, FormControl, Modal, InputGroup} from 'react-bootstrap';
 
 
@@ -343,7 +344,7 @@ const VerkaufZeile = (props) => {
                 
                 <Row>
                     <Col>
-                        <h2><b> {(props.gramm / 1000 * props.kilopreis).toFixed(2).replace(".",",")}€  </b></h2>
+                        <h2><b> {berechnePreis(props.gramm, props.kilopreis).toFixed(2).replace(".",",")}€  </b></h2>
                     </Col>
                 </Row>
 
@@ -374,7 +375,7 @@ const VerkaufZeile = (props) => {
         <tr onClick={handleShow}  style={{cursor:'pointer'}}>
             <td>{props.index+1}</td>
             <td>{props.gramm.toLocaleString('de-DE') +" g"}</td>
-            <td>{(props.gramm * (props.kilopreis/1000)).toFixed(2).toLocaleString('de-DE')+" €" }</td>
+            <td>{berechnePreis(props.gramm, props.kilopreis).toFixed(2).toLocaleString('de-DE')+" €" }</td>
         </tr>
         </>
     )
@@ -551,7 +552,7 @@ const Kunde = (props) => {
         tagesString = props.bezZweiterTag
     }
 
-    let gewichtSum = props.zeilen.reduce((a, b) => a + b, 0)
+    let gewichtSum = sumZeilen(props.zeilen)
 
     // If the row that was just created is a new one, open it with onclick simulation
     useEffect(() => {
@@ -615,10 +616,22 @@ const Kunde = (props) => {
                         <p>Gewicht:</p><p> <span style={{"fontWeight": "bold"}}>{gewichtSum.toLocaleString('de-DE')+" g" }</span></p>
                     </Col>
                     <Col lg={1}>
-                        <p>Summe:</p><p> <span style={{"fontWeight": "bold"}}>{(gewichtSum * (props.kilopreis/1000)).toFixed(2).toLocaleString('de-DE') + " €"}</span></p>
+                        <p>Summe:</p><p> <span style={{"fontWeight": "bold"}}>{berechnePreis(gewichtSum, props.kilopreis).toFixed(2).toLocaleString('de-DE') + " €"}</span></p>
                     </Col>
                     <Col lg={1}>
                         <p>Bezahlt: </p> {props.bezahlt?<img src={paid} alt="Ja" width="33"></img>:<img src={unpaid} alt="Nein" width="30"></img>}
+                    </Col>
+                    <Col lg={1}
+                        style={{"paddingTop":"12px", "textAlign":"center", "cursor":"pointer"}}
+                        onClick={(e) => { e.stopPropagation(); props.toggleKundeSelected(props.id) }}
+                        title="Zur Sammelauswahl hinzufügen"
+                    >
+                        <input
+                            type="checkbox"
+                            checked={props.selected}
+                            readOnly
+                            style={{"width":"28px", "height":"28px", "pointerEvents":"none"}}
+                        />
                     </Col>
 
                 </Row>

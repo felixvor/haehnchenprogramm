@@ -4,27 +4,16 @@ An interface to manage the selling of chickens for my parents local store. A sim
 
 # Build Process
 
-- Delete previous "dist" folder if given
-- pyinstaller will create new dist folder
-- in dist folder we need folders "static" and "databse"
-- static needs to be filled with react npm build, database can be empty
+Requires [Node.js](https://nodejs.org/) and Python (with `pip install -r requirements.txt`) installed.
 
-1. Build REACT app:
+Run:
 ```
-npm run build
-``` 
-
-2. create folder "static" (flask wants a folder named "static")
-
-2. copy the react build from ./build into ./static (move subfolders and files up to this folder: "./build/static/*" -> "./static/*")
-
+powershell -ExecutionPolicy Bypass -File build.ps1
 ```
-pip install pyinstaller
-pyinstaller server.py --onefile
-```
+(or `npm run package`)
 
-3. move "static" folder into "dist" folder with server.exe in it
- 
-4. create folder "database" in "dist"
+This installs npm dependencies, builds the React frontend, builds `server.exe` with PyInstaller,
+and assembles everything into `dist/` (`dist/server.exe`, `dist/static/`, `dist/database/`).
+Existing databases in `dist/database` are never touched or deleted.
 
 You can now start server.exe to run the program and it will open the web frontend automatically.

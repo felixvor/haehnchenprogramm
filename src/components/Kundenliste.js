@@ -2,6 +2,8 @@ import React from "react";
 
 import { Button, Card, Accordion} from 'react-bootstrap';
 import Kunde from "./Kunde.js"
+import { kundePasstFilter } from "../utils/kundenFilter.js"
+import { sumZeilen, berechnePreis } from "../utils/preis.js"
 import 'bootstrap/dist/css/bootstrap.min.css';
 
 
@@ -22,22 +24,8 @@ const Kundenliste = (props) => {
             delete kundenObj.abos;
         }
 
-        if (props.sucheingabe !== "" && !props.kunden[k].name.toLowerCase().includes(props.sucheingabe.toLowerCase())){
+        if (!kundePasstFilter(kundenObj, props)){
             return // same as continue
-        }
-
-        if (props.tagesFilter !== 0 && props.kunden[k].abholung !== props.tagesFilter){
-            return
-        }
-
-        const bezahltInt = props.kunden[k].bezahlt ? 1 : 2
-
-        if (props.bezahltFilter !== 0 && bezahltInt !== props.bezahltFilter){
-            return
-        }
-
-        if (props.bezahltFilter !== 0 && bezahltInt !== props.bezahltFilter){
-            return
         }
 
         kundenObjekte.push(kundenObj)
@@ -95,12 +83,22 @@ const Kundenliste = (props) => {
                 kilopreis={props.kilopreis}
                 bezErsterTag={props.bezErsterTag}
                 bezZweiterTag={props.bezZweiterTag}
+
+                selected={props.selectedKunden.includes(kundenObj.id)}
+                toggleKundeSelected={props.toggleKundeSelected}
                 />
             )
         )
 
     })
 
+    let ausgewählteGesamtpreis = 0
+    props.selectedKunden.forEach((id) => {
+        const kundenObj = props.kunden[id]
+        if (kundenObj){
+            ausgewählteGesamtpreis += berechnePreis(sumZeilen(kundenObj.zeilen), props.kilopreis)
+        }
+    })
 
     return (
         <Accordion style={{"padding": "30px", "paddingTop":"120px"}}>
@@ -115,6 +113,18 @@ const Kundenliste = (props) => {
             <div style={{"textAlign": "center", "padding":"20px"}}>
                         <Button variant="primary" onClick={props.exportCSV}>Periode als CSV exportieren</Button>{' '}
             </div>
+
+            {props.selectedKunden.length > 0 &&
+                <div style={{
+                    position: "fixed", bottom: "20px", right: "20px", zIndex: 1050,
+                    background: "#fff", border: "2px solid #007bff", borderRadius: "8px",
+                    padding: "12px 20px", boxShadow: "0 2px 10px rgba(0,0,0,0.25)", textAlign: "center"
+                }}>
+                    <div>{props.selectedKunden.length} Kunde{props.selectedKunden.length > 1 ? "n" : ""} ausgewählt</div>
+                    <div style={{"fontSize":"1.4em", "fontWeight":"bold"}}>{ausgewählteGesamtpreis.toFixed(2)} €</div>
+                    <Button size="sm" variant="secondary" onClick={props.clearSelectedKunden} style={{"marginTop":"6px"}}>Auswahl aufheben</Button>
+                </div>
+            }
         </Accordion>
 
     )

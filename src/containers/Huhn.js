@@ -3,6 +3,8 @@ import Navbar from "../components/Navbar.js"
 import Kundenübersicht from "../components/Kundenliste.js"
 import Zusammenfassung from "../components/Zusammenfassung.js"
 import axios from 'axios';
+import { sumZeilen, berechnePreis } from "../utils/preis.js"
+import { csvEscape, csvZahl, downloadCSV } from "../utils/csv.js"
 
 import { Container } from 'react-bootstrap';
 
@@ -21,7 +23,8 @@ class Huhn extends Component {
             "sucheingabe":"",
             "tagesFilter": 0, // 0 = all days, 1 = day one, 2 = day two
             "bezahltFilter": 0, // 0 = all, 1 = only paid, 2 = only not_paid
-            
+            "selectedKunden": [], // kundenIDs, für die Sammelauswahl (Gesamtpreis mehrerer Kunden)
+
             "kunden": {
                 },
 
@@ -92,9 +95,9 @@ class Huhn extends Component {
     customerZeileAdded = (kundenID, newValues, doPrint) => {
         this.setState((prevState) => {
             prevState["kunden"][kundenID]["zeilen"].push(parseFloat(newValues))
-            let gewichtSum = prevState["kunden"][kundenID]["zeilen"].reduce((a, b) => a + b, 0)
+            let gewichtSum = sumZeilen(prevState["kunden"][kundenID]["zeilen"])
             prevState["kunden"][kundenID]["gewicht"] = parseFloat(gewichtSum)
-            prevState["kunden"][kundenID]["preis"] = gewichtSum * (prevState["kilopreis"]/1000)
+            prevState["kunden"][kundenID]["preis"] = berechnePreis(gewichtSum, prevState["kilopreis"])
             if (doPrint){
                 this.customerZeilePrint(kundenID, prevState["kunden"][kundenID]["zeilen"].length-1)
             }
@@ -111,7 +114,7 @@ class Huhn extends Component {
         const values = {"date":datestring, 
                         "name":this.state["kunden"][kundenID]["name"], 
                         "gewicht":this.state["kunden"][kundenID]["zeilen"][zeile],
-                        "preis": this.state["kunden"][kundenID]["zeilen"][zeile] * (this.state["kilopreis"]/1000)}
+                        "preis": berechnePreis(this.state["kunden"][kundenID]["zeilen"][zeile], this.state["kilopreis"])}
 
         axios.post('http://127.0.0.1:5000/print', values)
         .then(
@@ -136,9 +139,9 @@ class Huhn extends Component {
     customerZeileRemoved = (kundenID, zeilenIndex) => {
         this.setState((prevState) => {
             prevState["kunden"][kundenID]["zeilen"].splice(zeilenIndex, 1)
-            let gewichtSum = prevState["kunden"][kundenID]["zeilen"].reduce((a, b) => a + b, 0)
+            let gewichtSum = sumZeilen(prevState["kunden"][kundenID]["zeilen"])
             prevState["kunden"][kundenID]["gewicht"] = parseFloat(gewichtSum)
-            prevState["kunden"][kundenID]["preis"] = gewichtSum * (prevState["kilopreis"]/1000)
+            prevState["kunden"][kundenID]["preis"] = berechnePreis(gewichtSum, prevState["kilopreis"])
 
             return prevState
         }, () => {
@@ -287,7 +290,7 @@ class Huhn extends Component {
         .then(function (response) {
             console.log(response)
             self.setState(response.data)
-            self.setState({"aktivePeriode":periode})
+            self.setState({"aktivePeriode":periode, "selectedKunden":[]})
         })
         .catch(function (error) {
               console.log(error);
@@ -315,26 +318,50 @@ class Huhn extends Component {
         })
     }
 
+    toggleKundeSelected = (kundenID) => {
+        this.setState((prevState) => {
+            const istAusgewählt = prevState.selectedKunden.includes(kundenID)
+            const selectedKunden = istAusgewählt
+                ? prevState.selectedKunden.filter(id => id !== kundenID)
+                : [...prevState.selectedKunden, kundenID]
+            return { selectedKunden }
+        })
+    }
+
+    clearSelectedKunden = () => {
+        this.setState({ selectedKunden: [] })
+    }
+
     zusammenfassungHandle = () => {
         this.setState({"showZsmfassung": !this.state.showZsmfassung })
     }
 
     exportCSV = () => {
-        let csv_rows = ["name;abosTag1;abosTag2;abosTag3;abholung;ganze;halbe;viertel;innereien;gewicht;summe;bezahlt;notiz"]
+        const header = ["name","abosTag1","abosTag2","abosTag3","abholung","ganze","halbe","viertel","innereien","gewicht","summe","bezahlt","notiz"]
+        let csv_rows = [header.join(";")]
         Object.keys(this.state.kunden).forEach(k => {
             const kundenObj = this.state.kunden[k]
-            csv_rows.push( `${kundenObj["name"]};${kundenObj["abosDay1"]};${kundenObj["abosDay2"]};${kundenObj["abosDay3"]};${kundenObj["abholung"]};${kundenObj["ganze"]};${kundenObj["halbe"]};${kundenObj["viertel"]};${kundenObj["innereien"]};${kundenObj["gewicht"]} ;${kundenObj["gewicht"]/1000*this.state.kilopreis} ;${kundenObj["bezahlt"]} ;${kundenObj["notiz"]}`)
+            const summe = berechnePreis(kundenObj["gewicht"] || 0, this.state.kilopreis)
+            csv_rows.push([
+                csvEscape(kundenObj["name"]),
+                csvEscape(kundenObj["abosDay1"]),
+                csvEscape(kundenObj["abosDay2"]),
+                csvEscape(kundenObj["abosDay3"]),
+                csvEscape(kundenObj["abholung"]),
+                csvEscape(kundenObj["ganze"]),
+                csvEscape(kundenObj["halbe"]),
+                csvEscape(kundenObj["viertel"]),
+                csvEscape(kundenObj["innereien"]),
+                csvZahl(kundenObj["gewicht"] || 0),
+                csvZahl(summe),
+                csvEscape(kundenObj["bezahlt"] ? "Ja" : "Nein"),
+                csvEscape(kundenObj["notiz"]),
+            ].join(";"))
         })
         csv_rows.push("")
-        csv_rows.push(`kilopreis;${this.state.kilopreis}`)
-        let csv = csv_rows.join("\n")
-        let element = document.createElement('a');
-        element.setAttribute('href', 'data:text/plain;charset=utf-8,' + encodeURIComponent(csv));
-        element.setAttribute('download', this.state.aktivePeriode + ".csv");
-        element.style.display = 'none';
-        document.body.appendChild(element);
-        element.click();
-        document.body.removeChild(element);
+        csv_rows.push(`kilopreis;${csvZahl(this.state.kilopreis)}`)
+        const csv = csv_rows.join("\r\n")
+        downloadCSV(csv, this.state.aktivePeriode + ".csv")
     }
 
 
@@ -347,8 +374,7 @@ class Huhn extends Component {
                     kunden={this.state.kunden}
                     kilopreis={this.state.kilopreis}
                     sucheingabe={this.state.sucheingabe}
-                    tagesFilter={this.state.tagesFilter}
-                    bezahltFilter={this.state.bezahltFilter}/>
+                    tagesFilter={this.state.tagesFilter}/>
                 
                 <Navbar
                     perioden = {this.state.perioden}
@@ -377,7 +403,11 @@ class Huhn extends Component {
                     tagesFilter = {this.state.tagesFilter}
                     bezahltFilter = {this.state.bezahltFilter}
 
-                    customerOrderChanged={this.customerOrderChanged} 
+                    selectedKunden={this.state.selectedKunden}
+                    toggleKundeSelected={this.toggleKundeSelected}
+                    clearSelectedKunden={this.clearSelectedKunden}
+
+                    customerOrderChanged={this.customerOrderChanged}
                     customerZeileAdded={this.customerZeileAdded}
                     customerZeilePrint={this.customerZeilePrint}
                     customerZeileRemoved={this.customerZeileRemoved}
