@@ -2,6 +2,7 @@ import React, {useState, useRef} from "react";
 
 import { Navbar, Nav, NavDropdown, Form, FormControl, InputGroup, Button, Modal, Row, Col } from 'react-bootstrap';
 import 'bootstrap/dist/css/bootstrap.min.css';
+import { formatEuro } from "../utils/preis.js"
 
 
 
@@ -25,7 +26,7 @@ const MyNavbar = (props) => {
   const [tagDropdownTitle, setTagDropdownTitle] = useState("Tage: Alle")
 
   const d = new Date();
-  const month = d.getMonth();
+  const month = d.getMonth() + 1; // getMonth() zählt ab 0 (Januar = 0)
   const year = d.getFullYear();
 
   const [newPeriodenName, setNewPeriodenName] = useState(month + "_" + year)
@@ -201,14 +202,21 @@ const MyNavbar = (props) => {
         <Nav.Link onClick={settingsClicked}>Einstellungen</Nav.Link>
 
         </Nav>
-        
-        <Col sm={3}>
+
+        <span className="kilopreis-chip" onClick={settingsClicked} title="Kilopreis dieser Periode – zum Ändern klicken">
+          <b>{formatEuro(props.kilopreis)}</b><small>/ kg</small>
+        </span>
+
+        <Col sm={3} className="px-0">
         <InputGroup size="md">
           <InputGroup.Prepend>
             <InputGroup.Text id="inputGroup-sizing-sm">Suche</InputGroup.Text>
           </InputGroup.Prepend>
-          <FormControl type="text" ref={suchfeld} aria-describedby="inputGroup-sizing-sm" onChange={e => suchfilterInput(e.target.value)}/>
-          <Button onClick ={() => clearSuchfilter()}>{"<<"}</Button>
+          <FormControl type="text" ref={suchfeld} aria-describedby="inputGroup-sizing-sm" onChange={e => suchfilterInput(e.target.value)}
+            onKeyDown={e => { if (e.key === "Escape") clearSuchfilter() }}/>
+          <InputGroup.Append>
+            <Button variant="secondary" title="Suche leeren (Esc)" onClick={() => clearSuchfilter()}>✕</Button>
+          </InputGroup.Append>
         </InputGroup>
         </Col>
     </Navbar.Collapse>

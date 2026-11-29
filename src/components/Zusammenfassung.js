@@ -1,9 +1,32 @@
 import React, { useState } from "react";
 
-import {Row, Col, Button, Modal, ToggleButtonGroup, ToggleButton} from 'react-bootstrap';
+import {Row, Col, Button, Modal, ToggleButtonGroup, ToggleButton, Table} from 'react-bootstrap';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import { kundePasstFilter } from "../utils/kundenFilter.js"
-import { sumZeilen, berechnePreis } from "../utils/preis.js"
+import { sumZeilen, berechnePreis, sumZusaetze, formatEuro } from "../utils/preis.js"
+import { GEWICHTSKLASSEN, leererGewichtswunsch, sumGewichtswunsch } from "../utils/kunde.js"
+
+const leereSumme = () => ({
+    ganze: 0, halbe: 0, viertel: 0, innereien: 0, gewicht: 0, numGewogen: 0, numKunden: 0, zusaetze: 0,
+    wunsch: leererGewichtswunsch(), // Hähnchen je Gewichtsklasse
+    ohneWunsch: 0, // bestellte Hähnchen, für die (noch) kein Gewichtswunsch eingetragen ist
+})
+
+const addiere = (summe, kundenObj) => {
+    const anzahl = kundenObj.ganze + kundenObj.halbe + kundenObj.viertel
+    summe.numKunden += 1
+    summe.ganze += kundenObj.ganze
+    summe.halbe += kundenObj.halbe
+    summe.viertel += kundenObj.viertel
+    summe.innereien += kundenObj.innereien
+    summe.gewicht += sumZeilen(kundenObj.zeilen)
+    summe.numGewogen += kundenObj.zeilen.length
+    summe.zusaetze += sumZusaetze(kundenObj.zusaetze)
+
+    const wunsch = kundenObj.gewichtswunsch || {}
+    GEWICHTSKLASSEN.forEach(k => { summe.wunsch[k.key] += wunsch[k.key] || 0 })
+    summe.ohneWunsch += Math.max(0, anzahl - sumGewichtswunsch(wunsch))
+}
 
 const Zusammenfassung = (props) => {
 
@@ -12,164 +35,104 @@ const Zusammenfassung = (props) => {
     // man beim Öffnen immer erstmal die komplette Übersicht sieht.
     const [bezahltAnzeige, setBezahltAnzeige] = useState("alle") // "bezahlt" | "unbezahlt" | "alle"
 
-    let ganze = 0
-    let halbe = 0
-    let viertel = 0
-    let innereien = 0
-    let gewicht = 0
-    let numGewogen = 0
-    let numKunden = 0
-    let numAbosDay1 = 0
-    let numAbosDay2 = 0
-    let numAbosDay3 = 0
+    const summen = { alle: leereSumme(), bezahlt: leereSumme(), unbezahlt: leereSumme() }
 
-    let bezahlt_ganze = 0
-    let bezahlt_halbe = 0
-    let bezahlt_viertel = 0
-    let bezahlt_innereien = 0
-    let bezahlt_gewicht = 0
-    let bezahlt_numGewogen = 0
-    let bezahlt_numKunden = 0
-
-    Object.keys(props.kunden).forEach(k => {
-        const kundenObj = props.kunden[k]
-
+    Object.values(props.kunden).forEach(kundenObj => {
         // Suche/Tag-Filter werden weiterhin übernommen (wie in der Kundenliste),
-        // der Bezahlt-Status wird hier bewusst NICHT gefiltert, sondern unten
-        // über den lokalen Toggle ausgewählt.
+        // der Bezahlt-Status wird hier bewusst NICHT gefiltert, sondern über den lokalen Toggle ausgewählt.
         if (!kundePasstFilter(kundenObj, {sucheingabe: props.sucheingabe, tagesFilter: props.tagesFilter, bezahltFilter: 0})){
-            return // same as continue
+            return
         }
-
-        numKunden = numKunden + 1
-        ganze = ganze + kundenObj.ganze
-        halbe = halbe + kundenObj.halbe
-        viertel = viertel + kundenObj.viertel
-        innereien = innereien + kundenObj.innereien
-        numAbosDay1 = numAbosDay1 + kundenObj.abosDay1
-        numAbosDay2 = numAbosDay2 + kundenObj.abosDay2
-        numAbosDay3 = numAbosDay3 + kundenObj.abosDay3
-
-        const kundengewicht = sumZeilen(kundenObj.zeilen)
-        const kundenzeilen = kundenObj.zeilen.length
-        gewicht = gewicht + kundengewicht
-        numGewogen = numGewogen + kundenzeilen
-
-        if (kundenObj.bezahlt) {
-            bezahlt_numKunden = bezahlt_numKunden + 1
-            bezahlt_ganze = bezahlt_ganze + kundenObj.ganze
-            bezahlt_halbe = bezahlt_halbe + kundenObj.halbe
-            bezahlt_viertel = bezahlt_viertel + kundenObj.viertel
-            bezahlt_innereien = bezahlt_innereien + kundenObj.innereien
-            bezahlt_gewicht = bezahlt_gewicht + kundengewicht
-            bezahlt_numGewogen = bezahlt_numGewogen + kundenzeilen
-        }
+        addiere(summen.alle, kundenObj)
+        addiere(kundenObj.bezahlt ? summen.bezahlt : summen.unbezahlt, kundenObj)
     })
 
-    // Je nach Toggle-Auswahl die passende Teilmenge für die Zahlen unten wählen.
-    let angezeigt
-    let anzeigeLabel
-    if (bezahltAnzeige === "bezahlt") {
-        angezeigt = {ganze: bezahlt_ganze, halbe: bezahlt_halbe, viertel: bezahlt_viertel, innereien: bezahlt_innereien, gewicht: bezahlt_gewicht, numGewogen: bezahlt_numGewogen}
-        anzeigeLabel = "Bezahlt"
-    } else if (bezahltAnzeige === "unbezahlt") {
-        angezeigt = {
-            ganze: ganze - bezahlt_ganze,
-            halbe: halbe - bezahlt_halbe,
-            viertel: viertel - bezahlt_viertel,
-            innereien: innereien - bezahlt_innereien,
-            gewicht: gewicht - bezahlt_gewicht,
-            numGewogen: numGewogen - bezahlt_numGewogen,
-        }
-        anzeigeLabel = "Nicht bezahlt"
-    } else {
-        angezeigt = {ganze, halbe, viertel, innereien, gewicht, numGewogen}
-        anzeigeLabel = "Alle"
-    }
+    const angezeigt = summen[bezahltAnzeige]
+    const anzeigeLabel = {alle: "Alle", bezahlt: "Bezahlt", unbezahlt: "Nicht bezahlt"}[bezahltAnzeige]
 
-    // Durchschnittsgewicht pro Wiegung (vorher fälschlich durch Bestellanzahl
-    // geteilt, dazu ohne Schutz vor Division durch 0).
     const durchschnittsgewicht = angezeigt.numGewogen > 0 ? (angezeigt.gewicht / 1000 / angezeigt.numGewogen) : null
-    const umsatz = berechnePreis(angezeigt.gewicht, props.kilopreis)
+    const umsatzHaehnchen = berechnePreis(angezeigt.gewicht, props.kilopreis)
+
+    const zeile = (text, wert, fett) => (
+        <tr>
+            <td>{text}</td>
+            <td className="text-right">{fett ? <b>{wert}</b> : wert}</td>
+        </tr>
+    )
 
     return (
-            <Modal show={props.showZsmfassung} onHide={props.zusammenfassungToggle} size="lg">
-                <Modal.Header closeButton>
-                    <Modal.Title>Zusammenfassung</Modal.Title>
-                    </Modal.Header>
-                    <Modal.Body>
-                        <div>
-                            <Row style={{"marginBottom":"25px"}}>
-                                <Col>
-                                    <ToggleButtonGroup type="radio" name="bezahltAnzeige" value={bezahltAnzeige} onChange={setBezahltAnzeige}>
-                                        <ToggleButton variant="outline-success" value="bezahlt">Bezahlt</ToggleButton>
-                                        <ToggleButton variant="outline-danger" value="unbezahlt">Nicht bezahlt</ToggleButton>
-                                        <ToggleButton variant="outline-primary" value="alle">Alle einrechnen</ToggleButton>
-                                    </ToggleButtonGroup>
-                                </Col>
-                            </Row>
+        <Modal show={props.showZsmfassung} onHide={props.zusammenfassungToggle} size="lg">
+            <Modal.Header closeButton>
+                <Modal.Title>Zusammenfassung</Modal.Title>
+            </Modal.Header>
+            <Modal.Body>
+                <div className="mb-3">
+                    <ToggleButtonGroup type="radio" name="bezahltAnzeige" value={bezahltAnzeige} onChange={setBezahltAnzeige}>
+                        <ToggleButton variant="outline-success" value="bezahlt">Bezahlt</ToggleButton>
+                        <ToggleButton variant="outline-danger" value="unbezahlt">Nicht bezahlt</ToggleButton>
+                        <ToggleButton variant="outline-primary" value="alle">Alle einrechnen</ToggleButton>
+                    </ToggleButtonGroup>
+                </div>
 
-                            <Row>
-                                <Col>
-                                    <h4> {angezeigt.ganze + angezeigt.halbe + angezeigt.viertel} bestellte Hähnchen <small>({anzeigeLabel})</small></h4>
-                                </Col>
-                            </Row>
-                            <Row>
-                                <Col>
-                                    <h4> Abos: {parseInt(numAbosDay1)} | {parseInt(numAbosDay2)} | {parseInt(numAbosDay3)}</h4>
-                                </Col>
-                            </Row>
-                            <Row>
-                                <Col sm={1}/>
-                                <Col>
-                                    <h5>• {angezeigt.ganze} ganz</h5>
-                                </Col>
-                            </Row>
-                            <Row>
-                                <Col sm={1}/>
-                                <Col>
-                                    <h5>• {angezeigt.halbe} halbiert</h5>
-                                </Col>
-                            </Row>
-                            <Row>
-                                <Col sm={1}/>
-                                <Col>
-                                    <h5>• {angezeigt.viertel} geviertelt</h5>
-                                </Col>
-                            </Row>
-                            <Row>
-                                <Col sm={1}/>
-                                <Col>
-                                    <h5>• {angezeigt.innereien} Innereien</h5>
-                                </Col>
-                            </Row>
+                <h4 className="mb-3">
+                    {summen.alle.numKunden} Kunden <small className="text-muted">({summen.bezahlt.numKunden} ✓ bezahlt, {summen.unbezahlt.numKunden} ✗ offen)</small>
+                </h4>
 
-                            <Row style={{"paddingTop":"35px"}}>
-                                <Col>
-                                    <h4> {numKunden} Kunden gesamt ( {bezahlt_numKunden}✓  {numKunden - bezahlt_numKunden}✗ )</h4>
-                                </Col>
-                            </Row>
+                <Row>
+                    <Col md={6}>
+                        <h5>Bestellt <small className="text-muted">({anzeigeLabel})</small></h5>
+                        <Table size="sm">
+                            <tbody>
+                                {zeile("Hähnchen gesamt", angezeigt.ganze + angezeigt.halbe + angezeigt.viertel, true)}
+                                {zeile("• ganz", angezeigt.ganze)}
+                                {zeile("• halbiert", angezeigt.halbe)}
+                                {zeile("• geviertelt", angezeigt.viertel)}
+                                {zeile("Innereien", angezeigt.innereien)}
+                            </tbody>
+                        </Table>
+                    </Col>
+                    <Col md={6}>
+                        <h5>Gewichtswünsche <small className="text-muted">(Hähnchen)</small></h5>
+                        <Table size="sm">
+                            <tbody>
+                                {GEWICHTSKLASSEN.map(k => (
+                                    <React.Fragment key={k.key}>{zeile(k.label, angezeigt.wunsch[k.key])}</React.Fragment>
+                                ))}
+                                {angezeigt.ohneWunsch > 0 && zeile(<span className="text-muted">ohne Angabe</span>, angezeigt.ohneWunsch)}
+                            </tbody>
+                        </Table>
+                    </Col>
+                </Row>
 
-                            <Row style={{"paddingTop":"35px"}}>
-                                <Col>
-                                    <h4>{(angezeigt.gewicht / 1000).toFixed(2)}kg abgewogen ({angezeigt.numGewogen} Wiegungen) <small>({anzeigeLabel})</small></h4>
-                                    <h4>{durchschnittsgewicht !== null ? durchschnittsgewicht.toFixed(2) + "kg" : "–"} Durchschnittsgewicht pro Wiegung</h4>
-                                </Col>
-                            </Row>
-
-                            <Row style={{"paddingTop":"15px"}}>
-                                <Col>
-                                    <h5>Umsatz ({anzeigeLabel}): {umsatz.toFixed(2)}€</h5>
-                                </Col>
-                            </Row>
-                        </div>
-                    </Modal.Body>
-                    <Modal.Footer>
-                    <Button onClick={props.zusammenfassungToggle}>
-                        Ok, Danke
-                    </Button>
-                    </Modal.Footer>
-                </Modal>
+                <Row className="mt-2">
+                    <Col md={6}>
+                        <h5>Abgewogen <small className="text-muted">({anzeigeLabel})</small></h5>
+                        <Table size="sm">
+                            <tbody>
+                                {zeile("Gewicht", (angezeigt.gewicht / 1000).toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + " kg")}
+                                {zeile("Wiegungen", angezeigt.numGewogen)}
+                                {zeile("Ø pro Wiegung", durchschnittsgewicht !== null ? durchschnittsgewicht.toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + " kg" : "–")}
+                            </tbody>
+                        </Table>
+                    </Col>
+                    <Col md={6}>
+                        <h5>Umsatz <small className="text-muted">({anzeigeLabel})</small></h5>
+                        <Table size="sm">
+                            <tbody>
+                                {zeile("Hähnchen", formatEuro(umsatzHaehnchen))}
+                                {zeile("Zusätze", formatEuro(angezeigt.zusaetze))}
+                                {zeile("Gesamt", formatEuro(umsatzHaehnchen + angezeigt.zusaetze), true)}
+                            </tbody>
+                        </Table>
+                    </Col>
+                </Row>
+            </Modal.Body>
+            <Modal.Footer>
+                <Button onClick={props.zusammenfassungToggle}>
+                    Ok, Danke
+                </Button>
+            </Modal.Footer>
+        </Modal>
     );
 }
 

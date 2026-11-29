@@ -3,10 +3,11 @@ import Navbar from "../components/Navbar.js"
 import Kundenübersicht from "../components/Kundenliste.js"
 import Zusammenfassung from "../components/Zusammenfassung.js"
 import axios from 'axios';
-import { sumZeilen, berechnePreis } from "../utils/preis.js"
+import { sumZeilen, berechnePreis, sumZusaetze } from "../utils/preis.js"
 import { csvEscape, csvZahl, downloadCSV } from "../utils/csv.js"
+import { normalisiereKunde, leererGewichtswunsch, GEWICHTSKLASSEN } from "../utils/kunde.js"
 
-import { Container } from 'react-bootstrap';
+import { Container, Alert } from 'react-bootstrap';
 
 
 
@@ -29,10 +30,25 @@ class Huhn extends Component {
                 },
 
 
-            "kilopreis":0, 
+            "kilopreis":0,
             "ersterTag":"Noch nicht geladen",
             "zweiterTag":"Noch nicht geladen",
-        }     
+
+            "meldung": null, // {text, typ} für die Hinweisleiste oben; typ "danger" bleibt stehen, sonst verschwindet sie nach ein paar Sekunden
+        }
+    }
+
+    zeigeMeldung = (text, typ = "warning") => {
+        clearTimeout(this.meldungTimer)
+        this.setState({"meldung": {text, typ}})
+        if (typ !== "danger") {
+            this.meldungTimer = setTimeout(() => this.setState({"meldung": null}), 6000)
+        }
+    }
+
+    serverFehler = (error) => {
+        console.log(error)
+        this.zeigeMeldung("Speichern fehlgeschlagen – läuft das Programm (server.exe) noch? Die letzte Änderung bitte nochmal prüfen.", "danger")
     }
 
     updateCustomerInDB = (kundenID, callback) => {
@@ -46,12 +62,11 @@ class Huhn extends Component {
             }
         }
         axios.post('http://127.0.0.1:5000/update-customer', {"periodName":this.state.aktivePeriode, "customerId":customerID, "customer":clone})
-        .then(
-        function (response) {
+        .then((response) => {
             console.log(response)
-        }).catch(function (error) {
-            console.log(error);
-        });
+            // Server ist wieder da -> alte Fehlermeldung ausblenden
+            if (this.state.meldung && this.state.meldung.typ === "danger") this.setState({"meldung": null})
+        }).catch(this.serverFehler);
     }
 
     
@@ -62,11 +77,17 @@ class Huhn extends Component {
 
                 console.log(response)
                 self.setState({"perioden":response.data})
-                self.periodChangeHandle(response.data[0])
+                if (response.data.length > 0) {
+                    self.periodChangeHandle(response.data[0])
+                } else {
+                    self.zeigeMeldung("Noch keine Periode vorhanden – oben über „Periode → Neue Periode“ anlegen.", "info")
+                }
                 
           })
           .catch(function (error) {
-                console.log(error);
+                // Server noch nicht erreichbar (z.B. gerade am Starten) -> gleich nochmal versuchen
+                console.log("Server nicht erreichbar, neuer Versuch in 2s", error);
+                setTimeout(self.componentDidMount, 2000)
           });
     }
 
@@ -74,7 +95,7 @@ class Huhn extends Component {
     newPeriodCreate = (periode) => {
         const self = this
         if (this.state["perioden"].includes(periode)){
-            alert("Periode existiert bereits")
+            this.zeigeMeldung("Eine Periode „" + periode + "“ gibt es schon. Bitte einen anderen Namen wählen.")
             return false
         }
         axios.post('http://127.0.0.1:5000/create-new-period', {"periodName":periode})
@@ -86,9 +107,7 @@ class Huhn extends Component {
                 return prevState
             })
             self.periodChangeHandle(periode)
-        }).catch(function (error) {
-              console.log(error);
-        });
+        }).catch(this.serverFehler);
         return true
     }
 
@@ -120,8 +139,9 @@ class Huhn extends Component {
         .then(
         function (response) {
             console.log(response)
-        }).catch(function (error) {
+        }).catch((error) => {
             console.log(error);
+            this.zeigeMeldung("Drucken hat nicht geklappt – ist der Drucker eingeschaltet und als Standarddrucker eingestellt?", "danger")
         });
     }
 
@@ -181,31 +201,6 @@ class Huhn extends Component {
 
     }
 
-    customerChangeAbosDay1 = (kundenID, abosDay1) => {
-        this.setState((prevState) => {
-            prevState["kunden"][kundenID]["abosDay1"]=abosDay1 || 0
-            return prevState
-        }, () => {
-            this.updateCustomerInDB(kundenID)
-         })
-    }
-    customerChangeAbosDay2 = (kundenID, abosDay2) => {
-        this.setState((prevState) => {
-            prevState["kunden"][kundenID]["abosDay2"]=abosDay2 || 0
-            return prevState
-        }, () => {
-            this.updateCustomerInDB(kundenID)
-         })
-    }
-    customerChangeAbosDay3 = (kundenID, abosDay3) => {
-        this.setState((prevState) => {
-            prevState["kunden"][kundenID]["abosDay3"]=abosDay3 || 0
-            return prevState
-        }, () => {
-            this.updateCustomerInDB(kundenID)
-         })
-    }
-
     customerAddNew = () => {
 
         const self = this
@@ -222,27 +217,20 @@ class Huhn extends Component {
                     {
                         "id":newID,
                         "name":"",
-                        "abosDay1":0,
-                        "abosDay2":0,
-                        "abosDay3":0,
                         "ganze":0,
                         "halbe":0,
                         "viertel":0,
                         "innereien":0,
                         "abholung":1,
                         "notiz":"",
-                        "zusatzBezeichnung":"",
-                        "zusatzPreis":0,
+                        "gewichtswunsch":leererGewichtswunsch(),
+                        "zusaetze":[],
                         "bezahlt":false,
                         "zeilen":[]
                     }
                 return prevState
             })
-        }).catch(function (error) {
-              console.log(error);
-        });
-        
-
+        }).catch(this.serverFehler);
     }
 
 
@@ -257,14 +245,14 @@ class Huhn extends Component {
             function (response) {
                 console.log(response)
             }
-        )
+        ).catch(this.serverFehler)
     }
 
 
 
     settingsSave = (kilopreis, bezErsterTag, bezZweiterTag) => {
         this.setState((prevState) => {
-            prevState["kilopreis"] = kilopreis
+            prevState["kilopreis"] = parseFloat(String(kilopreis).replace(",", ".")) || 0
             prevState["ersterTag"] = bezErsterTag
             prevState["zweiterTag"] = bezZweiterTag
             return prevState
@@ -279,9 +267,7 @@ class Huhn extends Component {
                 }).then(function (response) {
                     console.log(response)
                 })
-                .catch(function (error) {
-                      console.log(error);
-                });
+                .catch(this.serverFehler);
          })
 
     }
@@ -291,11 +277,15 @@ class Huhn extends Component {
         axios.post('http://127.0.0.1:5000/get-full-period', {"periodName":periode})
         .then(function (response) {
             console.log(response)
-            self.setState(response.data)
-            self.setState({"aktivePeriode":periode, "selectedKunden":[]})
+            const kunden = {}
+            Object.keys(response.data.kunden || {}).forEach(id => {
+                kunden[id] = normalisiereKunde(response.data.kunden[id])
+            })
+            self.setState({...response.data, "kunden": kunden, "aktivePeriode":periode, "selectedKunden":[], "neusteKundenId":null})
         })
-        .catch(function (error) {
-              console.log(error);
+        .catch((error) => {
+            console.log(error)
+            this.zeigeMeldung("Periode „" + periode + "“ konnte nicht geladen werden – läuft das Programm (server.exe) noch?", "danger")
         });
     }
 
@@ -339,23 +329,31 @@ class Huhn extends Component {
     }
 
     exportCSV = () => {
-        const header = ["name","abosTag1","abosTag2","abosTag3","abholung","ganze","halbe","viertel","innereien","gewicht","summe","bezahlt","notiz"]
+        const header = ["name","abholung","ganze","halbe","viertel","innereien",
+            ...GEWICHTSKLASSEN.map(k => "wunsch " + k.label),
+            "gewicht","summeHaehnchen","zusaetze","summeZusaetze","gesamt","bezahlt","notiz"]
         let csv_rows = [header.join(";")]
         Object.keys(this.state.kunden).forEach(k => {
             const kundenObj = this.state.kunden[k]
-            const summe = berechnePreis(kundenObj["gewicht"] || 0, this.state.kilopreis)
+            const gewicht = sumZeilen(kundenObj["zeilen"])
+            const summe = berechnePreis(gewicht, this.state.kilopreis)
+            const zusatzSumme = sumZusaetze(kundenObj["zusaetze"])
+            const zusatzText = (kundenObj["zusaetze"] || [])
+                .map(z => (z.bezeichnung || "Zusatz") + " (" + csvZahl(z.preis) + ")").join(", ")
+            const abholung = kundenObj["abholung"] === 2 ? this.state.zweiterTag : this.state.ersterTag
             csv_rows.push([
                 csvEscape(kundenObj["name"]),
-                csvEscape(kundenObj["abosDay1"]),
-                csvEscape(kundenObj["abosDay2"]),
-                csvEscape(kundenObj["abosDay3"]),
-                csvEscape(kundenObj["abholung"]),
+                csvEscape(abholung),
                 csvEscape(kundenObj["ganze"]),
                 csvEscape(kundenObj["halbe"]),
                 csvEscape(kundenObj["viertel"]),
                 csvEscape(kundenObj["innereien"]),
-                csvZahl(kundenObj["gewicht"] || 0),
+                ...GEWICHTSKLASSEN.map(k => csvEscape((kundenObj["gewichtswunsch"] || {})[k.key] || 0)),
+                csvEscape(gewicht),
                 csvZahl(summe),
+                csvEscape(zusatzText),
+                csvZahl(zusatzSumme),
+                csvZahl(summe + zusatzSumme),
                 csvEscape(kundenObj["bezahlt"] ? "Ja" : "Nein"),
                 csvEscape(kundenObj["notiz"]),
             ].join(";"))
@@ -370,6 +368,11 @@ class Huhn extends Component {
     render(){
         return (
             <Container fluid>
+                {this.state.meldung &&
+                    <Alert className="meldung" variant={this.state.meldung.typ} dismissible onClose={() => this.setState({"meldung": null})}>
+                        {this.state.meldung.typ === "danger" ? "⚠ " : ""}{this.state.meldung.text}
+                    </Alert>
+                }
                 <Zusammenfassung
                     showZsmfassung={this.state["showZsmfassung"]}
                     zusammenfassungToggle={this.zusammenfassungHandle}
@@ -393,7 +396,8 @@ class Huhn extends Component {
                     newPeriodCreate={this.newPeriodCreate}
                 />
                 
-                <Kundenübersicht 
+                <Kundenübersicht
+                    aktivePeriode={this.state.aktivePeriode}
                     kunden={this.state.kunden}
                     neusteKundenId={this.state.neusteKundenId}
                     
@@ -415,11 +419,9 @@ class Huhn extends Component {
                     customerZeileRemoved={this.customerZeileRemoved}
                     customerBezahlt={this.customerBezahlt}
                     customerChangeName={this.customerChangeName}
-                    customerChangeAbosDay1={this.customerChangeAbosDay1}
-                    customerChangeAbosDay2={this.customerChangeAbosDay2}
-                    customerChangeAbosDay3={this.customerChangeAbosDay3}
                     customerAddNew={this.customerAddNew}
                     customerDelete={this.customerDelete}
+                    zeigeMeldung={this.zeigeMeldung}
 
                     exportCSV={this.exportCSV}
                 />

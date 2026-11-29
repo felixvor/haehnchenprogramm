@@ -5,6 +5,8 @@ import os, sys
 import win32print
 import json
 import sqlite3
+import shutil, hashlib, re
+from datetime import datetime
 
 
 
@@ -99,7 +101,7 @@ def get_full_period():
 def create_customer():
     json_data = request.json
     period_name = json_data["periodName"]
-    new_customer = {"name": "", "abosDay1":0, "abosDay2":0, "abosDay3":0, "ganze": 0, "halbe": 0, "viertel": 0, "innereien": 0, "abholung": 0, "notiz": "", "zusatzBezeichnung": "", "zusatzPreis": 0, "bezahlt": False, "zeilen": []}
+    new_customer = {"name": "", "ganze": 0, "halbe": 0, "viertel": 0, "innereien": 0, "abholung": 1, "notiz": "", "gewichtswunsch": {"unter3": 0, "3bis35": 0, "ueber35": 0, "egal": 0},"zusaetze": [], "bezahlt": False, "zeilen": []}
     if period_name == None or len(period_name) < 1:
         return "Bad/No period name given", 500 
 
@@ -215,11 +217,51 @@ def to_printer():
     return "Success", 200
 
 
+def datei_hash(pfad):
+    with open(pfad, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+def sichere_datenbanken():
+    """Legt beim Start eine Kopie jeder Datenbank in database/backup an, mit Datum und
+    Uhrzeit im Namen (z.B. 11_2026_2026-11-29_14-05.db). Gibt es von genau diesem Stand
+    schon eine Sicherung, wird keine neue angelegt."""
+    backup_dir = os.path.join("database", "backup")
+    os.makedirs(backup_dir, exist_ok=True)
+    zeitstempel = datetime.now().strftime("%Y-%m-%d_%H-%M")
+    for name in os.listdir("database"):
+        if not name.endswith(".db"):
+            continue
+        quelle = os.path.join("database", name)
+        stamm = name[:-3]
+        muster = re.compile(re.escape(stamm) + r"_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}\.db$")
+        inhalt = datei_hash(quelle)
+        schon_gesichert = any(
+            datei_hash(os.path.join(backup_dir, f)) == inhalt
+            for f in os.listdir(backup_dir) if muster.match(f)
+        )
+        if schon_gesichert:
+            continue
+        ziel = "{}_{}.db".format(stamm, zeitstempel)
+        shutil.copy2(quelle, os.path.join(backup_dir, ziel))
+        print("Backup angelegt: database/backup/" + ziel)
+
+
 @app.route('/')
 def home():  # At the same home function as before
     return app.send_static_file('index.html')  # Return index.html from the static folder
 
 if __name__ == "__main__":
-    os.system("start \"\" http://127.0.0.1:5000/")
+    try:
+        sichere_datenbanken()
+    except Exception as e:
+        # ein fehlgeschlagenes Backup darf den Start nie verhindern
+        print("Backup fehlgeschlagen:", e)
+
+    # Browser nur öffnen, wenn das gebaute Frontend daneben liegt (dist\server.exe + dist\static).
+    # In der Entwicklung (python server.py + npm start) läuft das Frontend auf localhost:3000.
+    if os.path.exists(os.path.join(app._static_folder, "index.html")):
+        os.system("start \"\" http://127.0.0.1:5000/")
+    else:
+        print("Kein gebautes Frontend gefunden -> Entwicklungsmodus, Frontend unter http://localhost:3000")
     app.run(port='5000')
     

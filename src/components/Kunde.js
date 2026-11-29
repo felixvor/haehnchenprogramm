@@ -1,12 +1,54 @@
-import React, {useState, useEffect, useRef} from "react";
+import React, {useState, useEffect} from "react";
 import chicken_full from "../assets/chicken_full.png"
 import chicken_half from "../assets/chicken_half.png"
 import chicken_quart from "../assets/chicken_quart.png"
 import paid from "../assets/paid.png"
 import unpaid from "../assets/unpaid.png"
 import simulateMouseClick from "../utils/EventSimulator.js"
-import { sumZeilen, berechnePreis } from "../utils/preis.js"
-import { Row, Col,Button, ButtonGroup, ToggleButton, Card, Accordion, Table, Form, FormControl, Modal, InputGroup} from 'react-bootstrap';
+import { sumZeilen, berechnePreis, sumZusaetze, parseBetrag, formatEuro } from "../utils/preis.js"
+import { GEWICHTSKLASSEN, sumGewichtswunsch } from "../utils/kunde.js"
+import { Row, Col, Button, Card, Accordion, Table, Form, FormControl, Modal, InputGroup} from 'react-bootstrap';
+
+
+// Enter in einem Eingabefeld = Feld verlassen. Das onBlur speichert dann.
+const blurOnEnter = (e) => {
+    if (e.key === 'Enter') {
+        e.preventDefault()
+        e.target.blur()
+    }
+}
+
+
+// Zahlenfeld mit kleinen − / + Knöpfen. Tippen geht weiterhin.
+// onSpeichern(n): n = neuer Wert nach Klick auf −/+, undefined nach Verlassen des Feldes.
+const ZahlFeld = ({wert, setWert, onSpeichern, schritt = 1, breite = 46, label}) => {
+    const zahl = parseFloat(String(wert).replace(",", ".")) || 0
+    const ändern = (delta) => {
+        const neu = Math.max(0, Math.round((zahl + delta) * 100) / 100)
+        setWert(String(neu))
+        onSpeichern(neu)
+    }
+    return (
+        <InputGroup className="zahl-feld">
+            <InputGroup.Prepend>
+                <Button variant="light" className="zahl-btn" tabIndex={-1} disabled={zahl <= 0}
+                    onClick={() => ändern(-schritt)} aria-label={label + " weniger"}>−</Button>
+            </InputGroup.Prepend>
+            <FormControl type="number" min="0" placeholder="0" className="text-center" style={{"width": breite + "px"}}
+                value={wert}
+                onChange={e => setWert(e.target.value)}
+                onBlur={() => onSpeichern()}
+                onKeyDown={blurOnEnter}
+                aria-label={label}
+                title={label}
+            />
+            <InputGroup.Append>
+                <Button variant="light" className="zahl-btn" tabIndex={-1}
+                    onClick={() => ändern(schritt)} aria-label={label + " mehr"}>+</Button>
+            </InputGroup.Append>
+        </InputGroup>
+    )
+}
 
 
 // Components:
@@ -15,149 +57,46 @@ const Kundeninfo = (props) => {
 
     const [name, setName] = useState(props.name);
 
-    // const [abos, setAbo] = useState(parseFloat(props.abos));
-
-    const [abosDay1, setAbosDay1] = useState(parseInt(props.abosDay1));
-    const [abosDay2, setAbosDay2] = useState(parseInt(props.abosDay2));
-    const [abosDay3, setAbosDay3] = useState(parseInt(props.abosDay3));
-
-
-    const [checked, setChecked] = useState(props.bezahlt); // Bezahlt / Nicht Bezahlt
-
-    // const [deleteShow, setDeleteShow] = useState(false);
-    // const handleDeleteClose = () => setDeleteShow(false);
-    // const handleDeleteShow = () => setDeleteShow(true);
-
     const saveCustomerName = () => {
-        props.customerChangeName(props.id, name)
-    }
-
-    const saveCustomerAbos = () => {
-        props.customerChangeAbosDay1(props.id, parseInt(abosDay1))
-        props.customerChangeAbosDay2(props.id, parseInt(abosDay2))
-        props.customerChangeAbosDay3(props.id, parseInt(abosDay3))
-    }
-
-    // const deleteButtonClicked = () => {
-    //     handleDeleteClose()
-    //     props.customerDelete(props.id)
-    // }
-
-    const handleBezahlt = (bool) => {
-        // console.log(bool)
-        setChecked(bool)
-        props.customerBezahlt(props.id, bool)
-    }
-
-    // const handleKeypress = (e) => {
-    //     //it triggers by pressing the enter key
-    //     if (e.charCode === 13) {
-    //         saveCustomerName();
-    //         saveCustomerAbos();
-
-    //         // Blur (defocus) all input fields
-    //         const inputs = document.querySelectorAll('input');
-    //         inputs.forEach(input => input.blur());
-    //     }
-    // };
-
-    const handleKeypress = (e) => {
-        // it triggers by pressing the enter key
-        if (e.key === 'Enter') {
-            // Blur (defocus) the current input field
-            // OnBlur will cause it to save the data
-            e.target.blur();
+        if (name !== props.name) {
+            props.customerChangeName(props.id, name)
         }
-    };
+    }
 
     return (
-        <Row>
-            <Col lg={2}>
-                <InputGroup.Prepend>
-                    <InputGroup.Text>Name</InputGroup.Text>
+        <Form.Row className="align-items-center">
+            <Col xs={12} md="auto" className="mb-2">
+                <InputGroup style={{"width":"320px"}}>
+                    <InputGroup.Prepend>
+                        <InputGroup.Text>Name</InputGroup.Text>
+                    </InputGroup.Prepend>
                     <FormControl
-                        value={name === "" ? "" : name}
+                        value={name}
                         placeholder="Max Mustermann"
                         onChange={e => setName(e.target.value)}
                         onBlur={saveCustomerName}
-                        onKeyDown={handleKeypress}
+                        onKeyDown={blurOnEnter}
                         id={"nameInput_"+props.id}
                     />
-                </InputGroup.Prepend>
+                </InputGroup>
             </Col>
 
-            <Col sm={6} md={6} lg={4} xl={2}>
-                <InputGroup.Prepend>
-                    <InputGroup.Text>Abos</InputGroup.Text>
-                    <FormControl
-                        style={{"width":"35%"}}
-                        value={abosDay1}
-                        placeholder="0"
-                        type="number" 
-                        onChange={e => setAbosDay1(e.target.value)}
-                        onBlur={saveCustomerAbos}
-                        onKeyDown={handleKeypress}
-                        id={"aboInput_"+props.id}
-                    />
-                    <FormControl
-                        style={{"width":"35%"}}
-                        value={abosDay2}
-                        placeholder="0"
-                        type="number" 
-                        onChange={e => setAbosDay2(e.target.value)}
-                        onBlur={saveCustomerAbos}
-                        onKeyDown={handleKeypress}
-                        id={"aboInput_"+props.id}
-                    />
-                    <FormControl
-                        style={{"width":"35%"}}
-                        value={abosDay3}
-                        placeholder="0"
-                        type="number" 
-                        onChange={e => setAbosDay3(e.target.value)}
-                        onBlur={saveCustomerAbos}
-                        onKeyDown={handleKeypress}
-                        id={"aboInput_"+props.id}
-                    />
-                </InputGroup.Prepend>
+            <Col xs="auto" className="mb-2 ml-md-3">
+                <Gewichtswunsch {...props}/>
             </Col>
 
-            <Col sm={5}/>
-
-                <ButtonGroup toggle>
-                    <ToggleButton 
-                        style={{"marginRight":"20px"}}
-                        size="lg"
-                        type="checkbox"
-                        variant="info"
-                        checked={checked}
-                        value="1"
-                        onChange={(e) => handleBezahlt(e.currentTarget.checked)}
-                    >
-                        ↻ Bezahlt
-                    </ToggleButton>
-                </ButtonGroup>
-
-
-            {/* <Col sm={3}>
-                <Button variant="danger" className="float-right" onClick={handleDeleteShow}>{props.name} permanent entfernen</Button>
-            </Col>
-            <Modal show={deleteShow} onHide={handleDeleteClose}>
-                <Modal.Header closeButton>
-                <Modal.Title>Achtung</Modal.Title>
-                </Modal.Header>
-                <Modal.Body><h4>Möchtest du {name} wirklich entfernen?</h4></Modal.Body>
-                <Modal.Footer>
-                <Button variant="primary" onClick={handleDeleteClose}>
-                    Ups, nein!
+            <Col xs="auto" className="mb-2 ml-auto">
+                <Button
+                    size="lg"
+                    style={{"minWidth":"190px"}}
+                    variant={props.bezahlt ? "success" : "outline-danger"}
+                    title="Klicken zum Umschalten"
+                    onClick={() => props.customerBezahlt(props.id, !props.bezahlt)}
+                >
+                    {props.bezahlt ? "✓ Bezahlt" : "✗ Nicht bezahlt"}
                 </Button>
-                <Button variant="danger" onClick={deleteButtonClicked}>
-                    Ja, sicher!
-                </Button>
-                </Modal.Footer>
-            </Modal> */}
-        </Row>
-       
+            </Col>
+        </Form.Row>
     )
 }
 
@@ -169,161 +108,248 @@ const Bestellung = (props) => {
     const [viertel, setViertel] = useState(props.viertel);
     const [innereien, setInnereien] = useState(props.innereien);
     const [abholung, setAbholung] = useState(props.abholung);
-    const [notiz, setNotiz] = useState(props.notiz);
-    const [zusatzBezeichnung, setZusatzBezeichnung] = useState(props.zusatzBezeichnung || "");
-    const [zusatzPreis, setZusatzPreis] = useState(props.zusatzPreis || 0);
+    const [notiz, setNotiz] = useState(props.notiz || "");
 
-    const setAbholungHanlder = (e) => {
-        if (e === props.bezErsterTag){
-            setAbholung(1)
-        }else{
-            setAbholung(2)
+    // überschreibungen: Werte, die gerade erst gesetzt wurden und noch nicht im State sind
+    const speichern = (überschreibungen = {}) => {
+        const werte = {
+            "ganze": parseInt(ganze === "" ? 0 : ganze),
+            "halbe": parseFloat(halbe === "" ? 0 : halbe),
+            "viertel": parseFloat(viertel === "" ? 0 : viertel),
+            "innereien": parseInt(innereien === "" ? 0 : innereien),
+            "abholung": abholung,
+            "notiz": notiz,
+            ...überschreibungen,
         }
-    }
-    
-    const saveButtonClicked = (e) => {
-        e.preventDefault();
 
-        const nums = [parseInt(ganze), parseFloat(halbe), parseFloat(viertel), parseInt(innereien), parseFloat(zusatzPreis || 0)]
-        let error = false
-        nums.forEach((num) => {
-            if (isNaN(num)){
-                alert("Eingabefeld invalide. Nur Zahlen eingetragen?")
-                error = true
+        for (const feld of ["ganze", "halbe", "viertel", "innereien"]) {
+            if (isNaN(werte[feld])) {
+                props.zeigeMeldung("Bestellung nicht gespeichert: Bitte nur Zahlen eintragen.")
+                return
             }
-        })
-
-        if(error){
-            return
         }
 
-
-
-        props.customerOrderChanged(
-            props.id,
-            {
-                "ganze":parseInt(ganze),
-                "halbe":parseFloat(halbe),
-                "viertel":parseFloat(viertel),
-                "innereien":parseInt(innereien),
-                "abholung":abholung,
-                "notiz":notiz,
-                "zusatzBezeichnung":zusatzBezeichnung,
-                "zusatzPreis":parseFloat(zusatzPreis || 0),
-            },
-            saveButtonCallback
-        )
+        props.customerOrderChanged(props.id, werte)
     }
 
-    const saveButtonCallback = () => {
-        console.log("Server accepted")
+    const abholungGeändert = (e) => {
+        const neu = e.target.value === "2" ? 2 : 1
+        setAbholung(neu)
+        speichern({"abholung": neu})
     }
 
-    const handleKeypress = (e) => {
-        //it triggers by pressing the enter key
-        if (e.charCode === 13) {
-            saveButtonClicked(e)
-        }
-    };
+    // −/+ speichert sofort mit dem neuen Wert, Verlassen des Feldes speichert den getippten Wert
+    const speichernFeld = (feld) => (n) => speichern(n === undefined ? {} : {[feld]: n})
 
+    const anzahlFeld = (feld, wert, setter, bild, alt) => (
+        <div className="d-flex align-items-center mr-3">
+            <ZahlFeld wert={wert} setWert={setter} onSpeichern={speichernFeld(feld)} label={alt}/>
+            <img src={bild} alt={alt} title={alt} width="40" className="ml-1"></img>
+        </div>
+    )
 
     return (
-        
-        <Form>
-            {/* <FormGroup role="form"> */}
-            <h4>Bestellung:</h4>
-            <Row>
-                < Col lg={2} style={{"paddingTop": "8px"}}>
-                    <Form.Row>
-                        <Form.Label><h5>Abholung:</h5></Form.Label>
-                        <Col lg={6}>
-                            <Form.Control as="select" value={(abholung === 1) ? props.bezErsterTag : props.bezZweiterTag} onChange={e => setAbholungHanlder(e.target.value)} 
-                            onBlur={e => saveButtonClicked(e)}>
-                                <option >{props.bezErsterTag}</option>
-                                <option >{props.bezZweiterTag}</option>
-                            </Form.Control>
-                        </Col>
-                    </Form.Row>
+        <div>
+            <h5 className="mt-2 mb-2">Bestellung</h5>
+            <Form.Row className="align-items-center">
+                <Col xs="auto" className="mb-2 d-flex align-items-center mr-3">
+                    <Form.Label className="mb-0 mr-2">Abholung:</Form.Label>
+                    <Form.Control as="select" style={{"width":"auto", "minWidth":"150px"}}
+                        value={abholung === 2 ? "2" : "1"} onChange={abholungGeändert}>
+                        <option value="1">{props.bezErsterTag}</option>
+                        <option value="2">{props.bezZweiterTag}</option>
+                    </Form.Control>
                 </Col>
-                <Col  lg={10} style={{"paddingTop": "8px"}}>
-                    <Form.Row>
-                        <Col lg={1} style={{"marginLeft": "0px"}}>
-                            <Form.Control style={{"WebkitAppearance": "none", "margin":"0", "MozAppearance":"textfield"}} xs={2} type="number" step="1" value={ganze} onChange={e => setGanze(e.target.value)} 
-                            onBlur={e => saveButtonClicked(e)} onKeyDown={handleKeypress}/>
-                        </Col>
-                        <Form.Label lg={2} style={{"paddingTop": "0px"}}>
-                            <img src={chicken_full} alt="Ganze" width="40"></img>
-                        </Form.Label>
 
-                        <Col lg={1} style={{"marginLeft": "0px"}}>
-                            <Form.Control style={{"WebkitAppearance": "none", "margin":"0", "MozAppearance":"textfield"}}  xs={2} size="xs" type="number" step="0.5" value={halbe} onChange={e => setHalbe(e.target.value)}  
-                            onBlur={e => saveButtonClicked(e)} onKeyDown={handleKeypress}/>
-                        </Col>
-                        <Form.Label lg={2} style={{"paddingTop": "0px"}}>
-                            <img src={chicken_half} alt="Halbe" width="40"></img>
-                        </Form.Label>
-
-                        <Col lg={1} style={{"marginLeft": "0px"}} >
-                            <Form.Control style={{"WebkitAppearance": "none", "margin":"0", "MozAppearance":"textfield"}} xs={2} size="xs" type="number" step="0.5" value={viertel} onChange={e => setViertel(e.target.value)}  
-                            onBlur={e => saveButtonClicked(e)} onKeyDown={handleKeypress}/>
-                        </Col>
-                        <Form.Label lg={2} xs={2} style={{"paddingTop": "0px"}}>
-                            <img src={chicken_quart} alt="Viertel" width="40"></img>
-                        </Form.Label>
-                        <Form.Label style={{"marginLeft":"50px"}}><h5>Innereien:</h5></Form.Label>
-                        
-                        <Col lg={1} style={{"paddingRight": "15px"}}>
-                            <Form.Control type="number" xs={3} step="1" value={innereien} onChange={e => setInnereien(e.target.value)} style={{"WebkitAppearance": "none", "margin":"0", "MozAppearance":"textfield"}}  
-                            onBlur={e => saveButtonClicked(e)} onKeyDown={handleKeypress}/>
-                        </Col>
-                        
-                        <Col lg={4}>
-                            <Form.Control as="textarea" rows={1} 
-                            value={notiz.length > 1 ? notiz : undefined}
-                            placeholder={notiz.length > 1 ? undefined : "Notiz eintragen"}
-                            // placeholder={(props.notiz && props.notiz.length > 1) ? props.notiz : "Notiz eintragen" } 
-                            onBlur={e => saveButtonClicked(e)}
-                            onChange={e => setNotiz(e.target.value)}
-                            />
-                        </Col>
-                       {/* <Col lg={1}>
-                            <Button type="submit" className="float-right" onClick={saveButtonClicked}>Speichern</Button>
-                        </Col> */}
-
-                    </Form.Row>
+                <Col xs="auto" className="mb-2 d-flex align-items-center">
+                    {anzahlFeld("ganze", ganze, setGanze, chicken_full, "Ganze")}
+                    {anzahlFeld("halbe", halbe, setHalbe, chicken_half, "Halbe")}
+                    {anzahlFeld("viertel", viertel, setViertel, chicken_quart, "Viertel")}
                 </Col>
-            </Row>
-            <Row style={{"paddingTop":"15px"}}>
-                <Col lg={2} style={{"paddingTop": "8px"}}>
-                    <h5>Zusatz:</h5>
+
+                <Col xs="auto" className="mb-2 d-flex align-items-center mr-3">
+                    <Form.Label className="mb-0 mr-2">Innereien:</Form.Label>
+                    <ZahlFeld wert={innereien} setWert={setInnereien} onSpeichern={speichernFeld("innereien")} label="Innereien"/>
                 </Col>
-                <Col lg={4}>
-                    <Form.Control
-                        type="text"
-                        placeholder="z.B. Lammfleisch, Hack, Honig"
-                        value={zusatzBezeichnung}
-                        onChange={e => setZusatzBezeichnung(e.target.value)}
-                        onBlur={e => saveButtonClicked(e)}
-                        onKeyDown={handleKeypress}
+
+                <Col className="mb-2" style={{"minWidth":"250px"}}>
+                    <Form.Control as="textarea" rows={1}
+                        value={notiz}
+                        placeholder="Notiz eintragen"
+                        onBlur={() => speichern()}
+                        onChange={e => setNotiz(e.target.value)}
                     />
                 </Col>
-                <Col lg={2}>
-                    <InputGroup>
-                        <Form.Control
-                            style={{"WebkitAppearance": "none", "MozAppearance":"textfield"}}
-                            type="number" step="0.01"
-                            value={zusatzPreis}
-                            onChange={e => setZusatzPreis(e.target.value)}
-                            onBlur={e => saveButtonClicked(e)}
-                            onKeyDown={handleKeypress}
+            </Form.Row>
+        </div>
+    )
+}
+
+
+// Ein Zahlenfeld pro Gewichtsklasse, wie die Felder der Bestellung.
+const WunschFeld = ({label, wert, onSpeichern}) => {
+    const [text, setText] = useState(String(wert))
+    useEffect(() => setText(String(wert)), [wert])
+
+    const speichern = (n) => {
+        const neu = Math.max(0, n !== undefined ? n : (parseInt(text) || 0))
+        setText(String(neu))
+        if (neu !== wert) onSpeichern(neu)
+    }
+
+    return (
+        <div className="d-flex align-items-center mr-3">
+            <span className={"wunsch-label" + (wert > 0 ? " wunsch-aktiv" : "")}>{label}</span>
+            <ZahlFeld wert={text} setWert={setText} onSpeichern={speichern} breite={40} label={"Gewicht " + label}/>
+        </div>
+    )
+}
+
+const Gewichtswunsch = (props) => {
+    const wunsch = props.gewichtswunsch || {}
+    const zugeordnet = sumGewichtswunsch(wunsch)
+    const anzahl = (props.ganze || 0) + (props.halbe || 0) + (props.viertel || 0)
+
+    const speichern = (key, n) => {
+        props.customerOrderChanged(props.id, {"gewichtswunsch": {...wunsch, [key]: n}})
+    }
+
+    let hinweis = null
+    if (zugeordnet > 0 && zugeordnet === anzahl) {
+        hinweis = <span className="text-success" title="Gewichtswünsche passen zur Bestellung">✓ passt</span>
+    } else if (zugeordnet > 0) {
+        hinweis = <span style={{"color":"#b37400"}} title={zugeordnet + " Gewichtswünsche eingetragen, aber " + anzahl + " Hähnchen bestellt"}>
+            ⚠ {zugeordnet} von {anzahl}
+        </span>
+    }
+
+    return (
+        <div className="d-flex align-items-center flex-wrap">
+            <span className="mr-2">Gewicht:</span>
+            {GEWICHTSKLASSEN.map(k => (
+                <WunschFeld key={k.key} label={k.label} wert={wunsch[k.key] || 0}
+                    onSpeichern={n => speichern(k.key, n)}/>
+            ))}
+            {hinweis && <span className="font-weight-bold small">{hinweis}</span>}
+        </div>
+    )
+}
+
+
+// Mehrere Zusätze (z.B. Lammfleisch, Honig) mit jeweils Bezeichnung und Betrag.
+const Zusaetze = (props) => {
+
+    const preisAlsText = (preis) => (preis ? Number(preis).toFixed(2).replace(".", ",") : "")
+
+    const [zeilen, setZeilen] = useState(() =>
+        (props.zusaetze || []).map(z => ({"bezeichnung": z.bezeichnung || "", "preis": preisAlsText(z.preis)}))
+    )
+    const [fokusIndex, setFokusIndex] = useState(null)
+
+    // neu hinzugefügte Zeile direkt fokussieren
+    useEffect(() => {
+        if (fokusIndex !== null) {
+            const el = document.getElementById("zusatzText_" + props.id + "_" + fokusIndex)
+            if (el) el.focus()
+            setFokusIndex(null)
+        }
+    }, [fokusIndex, props.id])
+
+    const speichern = (liste) => {
+        const geparst = liste.map(z => ({"bezeichnung": z.bezeichnung.trim(), "preis": parseBetrag(z.preis)}))
+        if (geparst.some(z => isNaN(z.preis))) {
+            return // ungültiger Betrag ist rot markiert, wird erst gespeichert wenn korrigiert
+        }
+        props.customerOrderChanged(props.id, {
+            "zusaetze": geparst.filter(z => z.bezeichnung !== "" || z.preis !== 0)
+        })
+    }
+
+    const ändern = (index, feld, wert) => {
+        setZeilen(zeilen.map((z, i) => i === index ? {...z, [feld]: wert} : z))
+    }
+
+    const preisVerlassen = (index) => {
+        // Betrag schön formatieren ("3,5" -> "3,50")
+        const neu = zeilen.map((z, i) => {
+            if (i !== index) return z
+            const betrag = parseBetrag(z.preis)
+            return isNaN(betrag) ? z : {...z, "preis": preisAlsText(betrag)}
+        })
+        setZeilen(neu)
+        speichern(neu)
+    }
+
+    const hinzufügen = () => {
+        setZeilen([...zeilen, {"bezeichnung": "", "preis": ""}])
+        setFokusIndex(zeilen.length)
+    }
+
+    const entfernen = (index) => {
+        const neu = zeilen.filter((_, i) => i !== index)
+        setZeilen(neu)
+        speichern(neu)
+    }
+
+    const textEnter = (e, index) => {
+        if (e.key === 'Enter') {
+            e.preventDefault()
+            const preisFeld = document.getElementById("zusatzPreis_" + props.id + "_" + index)
+            if (preisFeld) preisFeld.focus()
+        }
+    }
+
+    const summe = zeilen.reduce((s, z) => s + (parseBetrag(z.preis) || 0), 0)
+
+    return (
+        <div className="mt-3">
+            <h5 className="mb-2">Zusätze</h5>
+            {zeilen.map((z, i) => (
+                <Form.Row key={i} className="mb-2 align-items-center">
+                    <Col xs={7} md={5} lg={4}>
+                        <FormControl
+                            id={"zusatzText_" + props.id + "_" + i}
+                            placeholder="z.B. Lammfleisch, Hack, Honig"
+                            value={z.bezeichnung}
+                            onChange={e => ändern(i, "bezeichnung", e.target.value)}
+                            onBlur={() => speichern(zeilen)}
+                            onKeyDown={e => textEnter(e, i)}
                         />
-                        <InputGroup.Append>
-                            <InputGroup.Text>€</InputGroup.Text>
-                        </InputGroup.Append>
-                    </InputGroup>
+                    </Col>
+                    <Col xs={3} md={2}>
+                        <InputGroup>
+                            <FormControl
+                                id={"zusatzPreis_" + props.id + "_" + i}
+                                className="text-right"
+                                inputMode="decimal"
+                                placeholder="0,00"
+                                value={z.preis}
+                                isInvalid={isNaN(parseBetrag(z.preis))}
+                                onChange={e => ändern(i, "preis", e.target.value)}
+                                onBlur={() => preisVerlassen(i)}
+                                onKeyDown={blurOnEnter}
+                            />
+                            <InputGroup.Append>
+                                <InputGroup.Text>€</InputGroup.Text>
+                            </InputGroup.Append>
+                        </InputGroup>
+                    </Col>
+                    <Col xs="auto">
+                        <Button variant="outline-danger" title="Zusatz entfernen" onClick={() => entfernen(i)}>✕</Button>
+                    </Col>
+                </Form.Row>
+            ))}
+            <Form.Row className="align-items-center">
+                <Col xs={7} md={5} lg={4}>
+                    <Button variant="outline-primary" size="sm" onClick={hinzufügen}>+ Zusatz hinzufügen</Button>
                 </Col>
-            </Row>
-        </Form>
+                {zeilen.length > 0 &&
+                    <Col xs={3} md={2} className="text-right" style={{"borderTop":"2px solid #343a40", "paddingTop":"6px"}}>
+                        <b>{formatEuro(summe)}</b>
+                    </Col>
+                }
+            </Form.Row>
+        </div>
     )
 }
 
@@ -331,70 +357,35 @@ const Bestellung = (props) => {
 const VerkaufZeile = (props) => {
 
     const [show, setShow] = useState(false);
-    const kundenZeileModal = useRef(null)
 
     const handleDrucken = () => {
         props.customerZeilePrint(props.id,  props.index)
         handleClose()
     }
 
-    const handleClose = () => {
-        setShow(false)
-    }
+    const handleClose = () => setShow(false)
     const handleShow = () => setShow(true);
-    const handleLöschen = (e) => {
+    const handleLöschen = () => {
         handleClose()
         props.customerZeileRemoved(props.id, props.index)
     }
 
     const today = new Date();
-    
 
     return (
         <>
-        <Modal ref={kundenZeileModal} show={show} onHide={handleClose}>
+        <Modal show={show} onHide={handleClose}>
             <Modal.Header closeButton>
             <Modal.Title>Verkaufszeile {props.index+1}</Modal.Title>
             </Modal.Header>
-            <Modal.Body className="text-center"  id={props.kunde+"_"+props.index+1}>
-                
-                <Row>
-                    <Col>
-                        <h5><u>{(today.getDate() +"."+ (today.getMonth()+1) + "."  +today.getFullYear())}</u></h5>
-                    </Col>
-                </Row>
-                <Row>
-                    <Col>
-                        <h4>{props.name}</h4>
-                    </Col>
-                </Row>
-
-
-                <Row>
-                    <Col>
-                        <h4> {props.gramm} gramm </h4>
-                    </Col>
-                </Row>
-                
-                <Row>
-                    <Col>
-                        <h2><b> {berechnePreis(props.gramm, props.kilopreis).toFixed(2).replace(".",",")}€  </b></h2>
-                    </Col>
-                </Row>
-
-
-
-                
-                <Row>
-                    <Col>
-                        <p><i> Wir wünschen guten Appetit!</i> 😋 </p>
-                    </Col>
-                </Row>
-
-
+            <Modal.Body className="text-center">
+                <h5><u>{today.toLocaleDateString('de-DE')}</u></h5>
+                <h4>{props.name}</h4>
+                <h4>{props.gramm.toLocaleString('de-DE')} gramm</h4>
+                <h2><b>{formatEuro(berechnePreis(props.gramm, props.kilopreis))}</b></h2>
+                <p><i> Wir wünschen guten Appetit!</i> 😋 </p>
             </Modal.Body>
             <Modal.Footer>
-
             <Button variant="danger" onClick={handleLöschen}>
                 Zeile Löschen
             </Button>
@@ -406,21 +397,21 @@ const VerkaufZeile = (props) => {
             </Button>
             </Modal.Footer>
         </Modal>
-        <tr onClick={handleShow}  style={{cursor:'pointer'}}>
+        <tr onClick={handleShow} style={{cursor:'pointer'}}>
             <td>{props.index+1}</td>
-            <td>{props.gramm.toLocaleString('de-DE') +" g"}</td>
-            <td>{berechnePreis(props.gramm, props.kilopreis).toFixed(2).toLocaleString('de-DE')+" €" }</td>
+            <td>{props.gramm.toLocaleString('de-DE') + " g"}</td>
+            <td className="text-right">{formatEuro(berechnePreis(props.gramm, props.kilopreis))}</td>
         </tr>
         </>
     )
-
 }
+
 
 const Verkauf = (props) => {
 
-    // const [checked, setChecked] = useState(props.bezahlt); // Bezahlt / Nicht Bezahlt
     const [show, setShow] = useState(false); //Modal to add new Row
-    const [grammInput, setGrammInput] = useState(NaN);
+    const [grammInput, setGrammInput] = useState("");
+    const [grammFehler, setGrammFehler] = useState(false);
 
     const [deleteShow, setDeleteShow] = useState(false);
     const handleDeleteClose = () => setDeleteShow(false);
@@ -432,75 +423,39 @@ const Verkauf = (props) => {
     }
 
     const handleClose = () => {
-        setGrammInput(NaN)
+        setGrammInput("")
+        setGrammFehler(false)
         setShow(false);
     }
     const handleShow = () => {
-        setGrammInput(NaN)
+        setGrammInput("")
+        setGrammFehler(false)
         setShow(true)
-
-        
-        setTimeout(()=>{
-            var element = document.getElementById("grammInput");
-            element.focus()
+        setTimeout(() => {
+            const element = document.getElementById("grammInput");
+            if (element) element.focus()
         }, 100);
-        
     }
 
-    const handleNeueZeile = (e) => {
-        console.log(e)
-        let doPrint = e
-        if (isNaN(grammInput)){
-            alert("Du kannst hier Zahlen eingeben.")
+    const handleNeueZeile = (doPrint) => {
+        const gramm = parseInt(grammInput)
+        if (isNaN(gramm) || gramm <= 0){
+            setGrammFehler(true)
             return
         }
-        const convGramm = parseInt(grammInput)
         handleClose()
-        props.customerZeileAdded(
-            props.id, 
-            convGramm,
-            doPrint //doPrint
-        )
-        setGrammInput(NaN)
+        props.customerZeileAdded(props.id, gramm, doPrint)
     }
 
     const handleKeypress = (e) => {
-        //it triggers by pressing the enter key
-    
-        // alert()
-
-        console.log(e)
-
         if (e.key === "Enter") {
             handleNeueZeile(true);
         }
     };
 
-    // const handleBezahlt = (bool) => {
-    //     console.log(bool)
-    //     setChecked(bool)
-    //     props.customerBezahlt(props.id, bool)
-    // }
-
-
-    let zeilenListe = []
-
-    props.zeilen.forEach((gramm, i) => {
-        zeilenListe.push(
-            (<VerkaufZeile
-                key={props.id + "_" + i}
-                id={props.id}
-                name={props.name}
-                gramm={gramm}
-                index={i}
-                kilopreis={props.kilopreis}
-                customerZeileRemoved={props.customerZeileRemoved}
-                customerZeilePrint={props.customerZeilePrint}
-            />
-            )
-        )
-    });
-
+    const gewichtSum = sumZeilen(props.zeilen)
+    const haehnchenPreis = berechnePreis(gewichtSum, props.kilopreis)
+    const zusatzSumme = sumZusaetze(props.zusaetze)
 
     return (
         <Row>
@@ -510,9 +465,16 @@ const Verkauf = (props) => {
                 </Modal.Header>
                 <Modal.Body>
                     <InputGroup size="lg">
-                            <Form.Control id="grammInput" type="number"  placeholder="Gramm"  step="1" onChange={e => setGrammInput(e.target.value)} onKeyDown={handleKeypress}/>
-                            {/* </InputGroup.Prepend>InputGroup.Text type="number" id="inputGroup-sizing-lg" onChange={e => setGrammInput(e.target.value)}>Gramm</InputGroup.Text> */}
+                        <Form.Control id="grammInput" type="number" placeholder="Gewicht" step="1" min="0"
+                            value={grammInput} isInvalid={grammFehler}
+                            onChange={e => { setGrammInput(e.target.value); setGrammFehler(false) }} onKeyDown={handleKeypress}/>
+                        <InputGroup.Append>
+                            <InputGroup.Text>g</InputGroup.Text>
+                        </InputGroup.Append>
                     </InputGroup>
+                    {grammFehler
+                        ? <small className="text-danger">Bitte ein Gewicht in Gramm eingeben.</small>
+                        : <small className="text-muted">Enter = Speichern und Drucken</small>}
                 </Modal.Body>
                 <Modal.Footer>
                      <Button variant="secondary" onClick={handleClose}>
@@ -525,146 +487,159 @@ const Verkauf = (props) => {
                         Speichern und Drucken
                     </Button>
                 </Modal.Footer>
-            </Modal>    
-            <Col sm={6}>
-            <h4>Verkauf:</h4>
-                <Table striped bordered hover>
+            </Modal>
+
+            <Modal show={deleteShow} onHide={handleDeleteClose}>
+                <Modal.Header closeButton>
+                <Modal.Title>Achtung</Modal.Title>
+                </Modal.Header>
+                <Modal.Body><h4>Möchtest du {props.name || "diesen Kunden"} wirklich entfernen?</h4></Modal.Body>
+                <Modal.Footer>
+                <Button variant="primary" onClick={handleDeleteClose}>
+                    Ups, nein!
+                </Button>
+                <Button variant="danger" onClick={deleteButtonClicked}>
+                    Ja, sicher!
+                </Button>
+                </Modal.Footer>
+            </Modal>
+
+            <Col md={7} lg={6}>
+                <h5 className="mb-2">Verkauf</h5>
+                <Table striped bordered hover size="sm" className="mb-2">
                     <thead>
                         <tr>
-                            <th className="col-xs-11">#</th>
+                            <th style={{"width":"50px"}}>#</th>
                             <th>Gewicht</th>
-                            <th>Preis</th>
+                            <th className="text-right">Preis</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {zeilenListe}
+                        {props.zeilen.map((gramm, i) => (
+                            <VerkaufZeile
+                                key={props.id + "_" + i}
+                                id={props.id}
+                                name={props.name}
+                                gramm={gramm}
+                                index={i}
+                                kilopreis={props.kilopreis}
+                                customerZeileRemoved={props.customerZeileRemoved}
+                                customerZeilePrint={props.customerZeilePrint}
+                            />
+                        ))}
+                        {props.zeilen.length === 0 &&
+                            <tr><td colSpan={3} className="text-center text-muted">Noch nichts abgewogen</td></tr>
+                        }
                     </tbody>
                 </Table>
-                <Row className="justify-content-md-center">
+                <div className="text-center">
                     <Button onClick={handleShow}>+ Neue Zeile</Button>
-                </Row>
-            </Col>
-            <Col>
-
-                <Col sm={6} style={{"position":"absolute", "bottom": "10px", "right":"10px"}}>
-                    <Button variant="danger" className="float-right" 
-                        onClick={handleDeleteShow}
-                        >{props.name} permanent entfernen
-                    </Button>
-                </Col>
-
-
-                <Modal show={deleteShow} onHide={handleDeleteClose}>
-                    <Modal.Header closeButton>
-                    <Modal.Title>Achtung</Modal.Title>
-                    </Modal.Header>
-                    <Modal.Body><h4>Möchtest du {props.name} wirklich entfernen?</h4></Modal.Body>
-                    <Modal.Footer>
-                    <Button variant="primary" onClick={handleDeleteClose}>
-                        Ups, nein!
-                    </Button>
-                    <Button variant="danger" onClick={deleteButtonClicked}>
-                        Ja, sicher!
-                    </Button>
-                    </Modal.Footer>
-                </Modal>
-
+                </div>
             </Col>
 
-            
+            <Col md={5} lg={{span: 4, offset: 2}} className="d-flex flex-column mt-3 mt-md-0">
+                <h5 className="mb-2">Abrechnung</h5>
+                <Table size="sm" className="mb-3" style={{"fontSize":"1.1em"}}>
+                    <tbody>
+                        <tr>
+                            <td>Hähnchen <span className="text-muted">({gewichtSum.toLocaleString('de-DE')} g)</span></td>
+                            <td className="text-right">{formatEuro(haehnchenPreis)}</td>
+                        </tr>
+                        <tr>
+                            <td>Zusätze</td>
+                            <td className="text-right">{formatEuro(zusatzSumme)}</td>
+                        </tr>
+                        <tr style={{"borderTop":"2px solid #343a40"}}>
+                            <td><b>Gesamt</b></td>
+                            <td className="text-right"><b>{formatEuro(haehnchenPreis + zusatzSumme)}</b></td>
+                        </tr>
+                    </tbody>
+                </Table>
+                <div className="mt-auto text-right">
+                    <Button variant="outline-danger" size="sm" onClick={handleDeleteShow}>
+                        {props.name || "Kunde"} permanent entfernen
+                    </Button>
+                </div>
+            </Col>
         </Row>
     )
 }
 
 const Kunde = (props) => {
 
-    let tagesString ="Unbekannt"
-
+    let tagesString = "Unbekannt"
     if (props.abholung === 1){
-        tagesString = props.bezErsterTag  //Place Freitag/Samstag here based on user setting
+        tagesString = props.bezErsterTag
     }else if (props.abholung === 2){
         tagesString = props.bezZweiterTag
     }
 
-    let gewichtSum = sumZeilen(props.zeilen)
-    let zusatzPreis = parseFloat(props.zusatzPreis) || 0
-    let haehnchenPreis = berechnePreis(gewichtSum, props.kilopreis)
+    const gewichtSum = sumZeilen(props.zeilen)
+    const zusatzSumme = sumZusaetze(props.zusaetze)
+    const haehnchenPreis = berechnePreis(gewichtSum, props.kilopreis)
+    const anzahl = (parseFloat(props.ganze) || 0) + (parseFloat(props.halbe) || 0) + (parseFloat(props.viertel) || 0)
+    const tagKlasse = props.abholung === 2 ? "tag-2" : "tag-1"
 
-    // If the row that was just created is a new one, open it with onclick simulation
+    // Ein gerade neu angelegter Kunde wird einmalig aufgeklappt und das Namensfeld fokussiert.
     useEffect(() => {
-        // console.log(props)
         if (props.id === props.neusteKundenId && props.name === ""){
             const element = document.querySelector("div[id='"+props.id+"']");
             if (element){
                 simulateMouseClick(element);
                 setTimeout(() => {
                     const input = document.getElementById("nameInput_"+props.id)
-                    input.focus()
-                    // TODO: Set neueste KundenID to None after opening once.
+                    if (input) input.focus()
                 }, 300);
-            }   
+            }
         }
-    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
 
+    const label = (text) => <div className="text-muted small">{text}</div>
 
     return(
-        <Card>
-            <Accordion.Toggle id={props.id} as={Card.Header} variant="link" eventKey={props.id} style={{cursor:'pointer'}}>
-                <Row>
+        <Card className={"kunde-karte " + tagKlasse}>
+            <Accordion.Toggle id={props.id} as={Card.Header} eventKey={props.id} style={{cursor:'pointer'}}>
+                <Row className="align-items-center">
                     <Col lg={2}>
-                        <h4><span>{props.name} ({(parseFloat(props.ganze)+parseFloat(props.halbe)+parseFloat(props.viertel))})</span></h4>
-                        {(props.abosDay1 > 0 || props.abosDay2 > 0 || props.abosDay3 > 0) ? <h6>Abos: {props.abosDay1}|{props.abosDay2}|{props.abosDay3}</h6> : null}
+                        <h4 className="mb-0">{props.name || <i className="text-muted">Neuer Kunde</i>} ({anzahl})</h4>
                     </Col>
                     <Col lg={1}>
-                        <p>Abholung:</p><p> <span style={{"fontWeight": "bold"}}>{tagesString}</span></p>
+                        {label("Abholung")}<span className={"tag-pill " + tagKlasse}>{tagesString}</span>
                     </Col>
-                    <Col lg={2} xs={12}>
-                        <Row style={{"paddingTop":"20px"}}>
-                            <Col lg={2} xs={2} style={{"textAlign":"right", "padding":"0px"}}>
-                                <span style={{"fontWeight": "bold"}}>{props.ganze}</span>
-                            </Col>
-                            <Col lg={2} xs={2}>
-                                <img src={chicken_full} height="35" alt="Ganze"></img>
-                            </Col>
-
-                            <Col lg={2}  xs={2}  style={{"textAlign":"right", "padding":"0px"}}>
-                                <span style={{"fontWeight": "bold"}}>{props.halbe}</span>
-                            </Col>
-                            <Col lg={2}  xs={2}>
-                                <img src={chicken_half} height="35" alt="Halbe"></img>
-                            </Col>
-                            <Col lg={2}  xs={2}  style={{"textAlign":"right", "padding":"0px"}}>
-                                <span style={{"fontWeight": "bold"}}>{props.viertel}</span>
-                            </Col>
-                            <Col lg={2} xs={2}>
-                                <img src={chicken_quart} height="35" alt="Viertel"></img>
-                            </Col>
-                        </Row>
-                    </Col>
-
-                    <Col lg={1} style={{"paddingLeft":"45px", "textAlign":"center"}}>
-                        <p>Innereien:</p><p> <span style={{"fontWeight": "bold"}}>{props.innereien}</span></p>
-                    </Col>
-                    <Col lg={2} >
-                        <p>Notiz:</p><p> <span style={{"fontWeight": "bold", "color":"red"}}>{props.notiz}</span></p>
+                    <Col lg={2}>
+                        <div className="d-flex align-items-center">
+                            <b className="mr-1">{props.ganze}</b><img src={chicken_full} height="35" alt="Ganze" title="Ganze" className="mr-3"></img>
+                            <b className="mr-1">{props.halbe}</b><img src={chicken_half} height="35" alt="Halbe" title="Halbe" className="mr-3"></img>
+                            <b className="mr-1">{props.viertel}</b><img src={chicken_quart} height="35" alt="Viertel" title="Viertel"></img>
+                        </div>
                     </Col>
                     <Col lg={1}>
-                        <p>Gewicht:</p><p> <span style={{"fontWeight": "bold"}}>{gewichtSum.toLocaleString('de-DE')+" g" }</span></p>
+                        {label("Innereien")}<b>{props.innereien}</b>
+                    </Col>
+                    <Col lg={2}>
+                        {label("Notiz")}<b style={{"color":"#dc3545", "whiteSpace":"pre-line"}}>{props.notiz}</b>
                     </Col>
                     <Col lg={1}>
-                        <p>Summe:</p><p> <span style={{"fontWeight": "bold"}}>{haehnchenPreis.toFixed(2).toLocaleString('de-DE') + " €"}</span></p>
-                        {zusatzPreis > 0 &&
-                            <p style={{"fontSize":"0.85em", "color":"#666"}}>
-                                + {zusatzPreis.toFixed(2)}€ Zusatz<br/>
-                                = <b>{(haehnchenPreis + zusatzPreis).toFixed(2)}€ Gesamt</b>
-                            </p>
-                        }
+                        {label("Gewicht")}<b>{gewichtSum.toLocaleString('de-DE') + " g"}</b>
                     </Col>
                     <Col lg={1}>
-                        <p>Bezahlt: </p> {props.bezahlt?<img src={paid} alt="Ja" width="33"></img>:<img src={unpaid} alt="Nein" width="30"></img>}
+                        {label("Summe")}<b>{formatEuro(haehnchenPreis + zusatzSumme)}</b>
+                        {zusatzSumme !== 0 &&
+                            <div className="small text-muted" title={"davon Zusätze: " + formatEuro(zusatzSumme)}>inkl. Zusätze</div>}
+                    </Col>
+                    <Col lg={1}>
+                        {label("Bezahlt")}
+                        <span
+                            className="bezahlt-schalter"
+                            title={props.bezahlt ? "Bezahlt – klicken für „nicht bezahlt“" : "Nicht bezahlt – klicken für „bezahlt“"}
+                            onClick={(e) => { e.stopPropagation(); props.customerBezahlt(props.id, !props.bezahlt) }}
+                        >
+                            {props.bezahlt ? <img src={paid} alt="Ja" width="30"></img> : <img src={unpaid} alt="Nein" width="26"></img>}
+                        </span>
                     </Col>
                     <Col lg={1}
-                        style={{"paddingTop":"12px", "textAlign":"center", "cursor":"pointer"}}
+                        style={{"textAlign":"center", "cursor":"pointer"}}
                         onClick={(e) => { e.stopPropagation(); props.toggleKundeSelected(props.id) }}
                         title="Zur Sammelauswahl hinzufügen"
                     >
@@ -675,18 +650,17 @@ const Kunde = (props) => {
                             style={{"width":"28px", "height":"28px", "pointerEvents":"none"}}
                         />
                     </Col>
-
                 </Row>
             </Accordion.Toggle>
             <Accordion.Collapse eventKey={props.id}>
                 <Card.Body>
                     <Kundeninfo {...props}/>
-                    <Row style={{"marginBottom":"15px"}}></Row>
                     <Bestellung {...props}/>
+                    <Zusaetze {...props}/>
                     <hr/>
                     <Verkauf {...props}/>
-            </Card.Body>
-        </Accordion.Collapse>
+                </Card.Body>
+            </Accordion.Collapse>
         </Card>
     )
 }
