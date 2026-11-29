@@ -6,7 +6,11 @@ import win32print
 import json
 import sqlite3
 import shutil, hashlib, re
+import socket, threading, time, webbrowser, urllib.request
 from datetime import datetime
+
+PORT = 5000
+URL = "http://127.0.0.1:{}/".format(PORT)
 
 
 
@@ -18,6 +22,12 @@ if getattr(sys, 'frozen', False):
     application_path = os.path.dirname(sys.executable)
 elif __file__:
     application_path = os.path.dirname(__file__)
+# Alle Pfade (database/, static/) relativ zum Programmordner, egal von wo aus
+# server.exe gestartet wird (Verknüpfung, Doppelklick, Konsole).
+application_path = os.path.abspath(application_path)
+os.chdir(application_path)
+os.makedirs("database", exist_ok=True)
+
 # static folder must exist in the dir
 app._static_folder = os.path.join(application_path, "static")
 print(app._static_folder)
@@ -250,7 +260,66 @@ def sichere_datenbanken():
 def home():  # At the same home function as before
     return app.send_static_file('index.html')  # Return index.html from the static folder
 
+@app.route('/<path:datei>')
+def static_root(datei):
+    # Dateien, die index.html im Wurzelverzeichnis erwartet (favicon.ico, manifest.json, Logos)
+    if os.path.isfile(os.path.join(app._static_folder, datei)):
+        return send_from_directory(app._static_folder, datei)
+    return "Nicht gefunden", 404
+
+
+def port_belegt():
+    """True, wenn schon irgendein Programm Port 5000 benutzt. Windows erlaubt sonst
+    stillschweigend zwei Server auf demselben Port, und der Browser landet beim falschen."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        s.bind(("127.0.0.1", PORT))
+        return False
+    except OSError:
+        return True
+    finally:
+        s.close()
+
+def hähnchenprogramm_antwortet():
+    """True, wenn auf Port 5000 schon ein fertiges Hähnchenprogramm (mit Oberfläche) läuft."""
+    try:
+        with urllib.request.urlopen(URL, timeout=2) as antwort:
+            return antwort.status == 200 and b'id="root"' in antwort.read()
+    except Exception:
+        return False
+
+def browser_öffnen_sobald_bereit():
+    # erst öffnen, wenn der Server wirklich antwortet (sonst zeigt der Browser eine Fehlerseite)
+    for _ in range(50):
+        if hähnchenprogramm_antwortet():
+            break
+        time.sleep(0.2)
+    webbrowser.open(URL)
+
+
 if __name__ == "__main__":
+    mit_oberfläche = os.path.exists(os.path.join(app._static_folder, "index.html"))
+
+    if port_belegt():
+        if hähnchenprogramm_antwortet():
+            print("Das Hähnchenprogramm läuft bereits - der Browser wird geöffnet.")
+            webbrowser.open(URL)
+            time.sleep(2)
+        else:
+            print()
+            print("FEHLER: Port {} ist schon von einem anderen Programm belegt.".format(PORT))
+            print("Läuft vielleicht noch ein anderes Fenster vom Hähnchenprogramm oder ein Entwicklungs-Server?")
+            print("Bitte das andere Programm schließen und server.exe neu starten.")
+            print()
+            if getattr(sys, 'frozen', False):
+                try:
+                    input("Enter drücken zum Schließen ...")
+                except EOFError:
+                    pass
+        sys.exit(1)
+
     try:
         sichere_datenbanken()
     except Exception as e:
@@ -259,9 +328,10 @@ if __name__ == "__main__":
 
     # Browser nur öffnen, wenn das gebaute Frontend daneben liegt (dist\server.exe + dist\static).
     # In der Entwicklung (python server.py + npm start) läuft das Frontend auf localhost:3000.
-    if os.path.exists(os.path.join(app._static_folder, "index.html")):
-        os.system("start \"\" http://127.0.0.1:5000/")
+    if mit_oberfläche:
+        threading.Thread(target=browser_öffnen_sobald_bereit, daemon=True).start()
+        print("Hähnchenprogramm läuft unter " + URL + "  (dieses Fenster offen lassen)")
     else:
         print("Kein gebautes Frontend gefunden -> Entwicklungsmodus, Frontend unter http://localhost:3000")
-    app.run(port='5000')
-    
+    app.run(host="127.0.0.1", port=PORT)
+
