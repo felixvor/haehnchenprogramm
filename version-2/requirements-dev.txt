@@ -1,0 +1,9 @@
+-r requirements.txt
+pyinstaller
+pillow
+pytest
+pytest-xdist
+flask
+flask-cors
+openpyxl
+playwright

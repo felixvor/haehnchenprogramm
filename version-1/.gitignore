@@ -26,5 +26,6 @@ __pycache__
 .venv
 dist
 .pyinstaller-build
-database/SQLITEVIEWER/
-database/backup/
+database/
+
+*.whl
