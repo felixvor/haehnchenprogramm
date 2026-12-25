@@ -1,9 +1,10 @@
-# Baut Version 2 und legt sie in den Ordner "version-2" neben "entwicklung".
+# Baut das Programm und legt es in den Ordner "version-2" neben "entwicklung", sonst nach "Programm".
 # Aufruf: powershell -ExecutionPolicy Bypass -File build.ps1
-# Vorhandene Daten in version-2\daten werden nie angefasst.
+# Vorhandene Daten im Zielordner werden nie angefasst.
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 $ziel = [IO.Path]::GetFullPath("$PSScriptRoot\..\..\version-2")
+if (-not (Test-Path "$ziel\daten")) { $ziel = "$PSScriptRoot\Programm" }
 function Assert-Ok($was) { if ($LASTEXITCODE -ne 0) { throw "$was ist fehlgeschlagen." } }
 
 if (-not (Test-Path ".venv")) { python -m venv .venv; Assert-Ok "venv" }

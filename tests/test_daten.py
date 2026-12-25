@@ -1,10 +1,11 @@
 import json
 import sqlite3
 import threading
+from pathlib import Path
 
 import openpyxl
 import pytest
-from conftest import V1, wert
+from conftest import wert
 
 from haehnchen import Hinweis, excel, sicherung, v1_import
 from haehnchen.api import Api
@@ -176,7 +177,7 @@ def test_excel(api, tmp_path):
 
 def test_echte_alte_daten(api):
     """Alle Verkäufe aus V1: Summen müssen stimmen. Liest nur, schreibt nur in den Testordner."""
-    ordner = V1.parents[3] / "Hähnchen" / "Hähnchen Bestellung und Verkauf"
+    ordner = Path.home() / "Desktop" / "Hähnchen" / "Hähnchen Bestellung und Verkauf"
     dateien = sorted(ordner.rglob("*.db")) if ordner.is_dir() else []
     if not dateien: pytest.skip("keine alten Daten auf diesem PC")
     r = api._importiere([str(d) for d in dateien])

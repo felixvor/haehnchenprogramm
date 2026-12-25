@@ -3,9 +3,9 @@ import importlib.util
 import random
 import shutil
 from datetime import datetime
+from pathlib import Path
 
 import pytest
-from conftest import V1
 
 from haehnchen import Hinweis, bon
 
@@ -13,10 +13,8 @@ from haehnchen import Hinweis, bon
 @pytest.fixture
 def v1(tmp_path, drucker, monkeypatch):
     """Das echte server.py aus Version 1, in einem Wegwerfordner geladen."""
-    if not (V1 / "server.py").exists():
-        pytest.skip("Version 1 liegt nicht daneben")
     monkeypatch.chdir(tmp_path)
-    shutil.copy(V1 / "server.py", tmp_path / "server_v1.py")
+    shutil.copy(Path(__file__).parent / "v1_server.py", tmp_path / "server_v1.py")
     spec = importlib.util.spec_from_file_location("server_v1", tmp_path / "server_v1.py")
     modul = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modul)
