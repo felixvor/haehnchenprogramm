@@ -18,14 +18,14 @@
     if (!id) return
     suche = ''
     folge = [id, ...[...z.kunden].sort(nachName).map((k) => k.id)]
-    z.kunden.push({ id, name: '', notiz: '' })
+    z.kunden.push({ id, name: '', notiz: '', telefon: '' })
     await tick()
     document.getElementById('kunde-' + id)?.focus()
   }
 </script>
 
 <div class="seite" id="stamm">
-  <p>Alle Kunden, die regelmäßig bestellen. Bei einer neuen Periode sind sie schon eingetragen. Änderungen hier lassen bestehende Perioden unberührt.</p>
+  <p>Alle Kunden, die regelmäßig bestellen. Bei einer neuen Periode sind sie schon eingetragen. Änderungen hier lassen bestehende Perioden unberührt. Die Telefonnummer steht nur hier und wird nicht in die Periode übernommen.</p>
   <div class="zeile">
     <input class="schmal" placeholder="Name suchen" aria-label="Name suchen" bind:value={suche} />
     <button class="knopf voll" id="neuerkunde" onclick={neu}>+ Stammkunde</button>
@@ -35,6 +35,7 @@
     {#each liste as k (k.id)}
       <div class="st">
         <input id="kunde-{k.id}" bind:value={k.name} oninput={() => merke('k', k)} placeholder="Nachname, Vorname" aria-label="Name" autocomplete="off" spellcheck="false" />
+        <input type="tel" bind:value={k.telefon} oninput={() => merke('k', k)} placeholder="Telefonnummer" aria-label="Telefonnummer" autocomplete="off" />
         <input bind:value={k.notiz} oninput={() => merke('k', k)} placeholder="Feste Notiz" aria-label="Feste Notiz" autocomplete="off" />
         <button class="knopf" onclick={() => loesche('kunden', k.id, `${k.name || 'Eintrag'} entfernt.`)}>Entfernen</button>
       </div>

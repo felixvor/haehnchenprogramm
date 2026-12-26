@@ -117,6 +117,8 @@ def test_kundenstamm(seite, api):
     seite.click("text=Kundenstamm"); expect(seite.locator(".st")).to_have_count(4)
     seite.click("#neuerkunde"); expect(seite.locator(".st input").first).to_be_focused(); seite.keyboard.type("Zander, Udo"); seite.wait_for_timeout(600)
     assert "Zander, Udo" in [k["name"] for k in wert(api.stand())["kunden"]]
+    seite.locator(".st").first.get_by_label("Telefonnummer").fill("0171 2345678"); seite.wait_for_timeout(600)
+    assert next(k for k in wert(api.stand())["kunden"] if k["name"] == "Zander, Udo")["telefon"] == "0171 2345678"
     seite.locator(".st").nth(0).get_by_text("Entfernen").click(); expect(seite.locator(".st")).to_have_count(4)
     seite.click("text=Rückgängig"); expect(seite.locator(".st")).to_have_count(5); bild(seite, "stamm")
 

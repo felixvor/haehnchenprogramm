@@ -46,6 +46,7 @@ MIGRATIONEN = [
         bezeichnung TEXT NOT NULL DEFAULT '', cent INTEGER NOT NULL DEFAULT 0);
     CREATE INDEX zusaetze_bestellung ON zusaetze(bestellung_id);
     """,
+    "ALTER TABLE kunden ADD COLUMN telefon TEXT NOT NULL DEFAULT '';",
 ]
 
 MENGEN = ("ganz", "halbiert", "geviertelt", "innereien")
@@ -129,15 +130,15 @@ class Datenbank:
 
     # ---------- Kundenstamm ----------
     def kunden(self):
-        return [dict(z) for z in self.v.execute("SELECT id, name, notiz FROM kunden WHERE geloescht_am IS NULL")]
+        return [dict(z) for z in self.v.execute("SELECT id, name, notiz, telefon FROM kunden WHERE geloescht_am IS NULL")]
 
     def neuer_kunde(self, name="", notiz=""):
         with self.v:
             return self.v.execute("INSERT INTO kunden (name, notiz) VALUES (?, ?)", (name.strip(), notiz)).lastrowid
 
-    def speichere_kunde(self, id, name, notiz):
+    def speichere_kunde(self, id, name, notiz, telefon):
         with self.v:
-            self.v.execute("UPDATE kunden SET name = ?, notiz = ? WHERE id = ?", (name.strip(), notiz, id))
+            self.v.execute("UPDATE kunden SET name = ?, notiz = ?, telefon = ? WHERE id = ?", (name.strip(), notiz, telefon.strip(), id))
 
     # ---------- Perioden ----------
     def perioden(self):
@@ -172,7 +173,7 @@ class Datenbank:
         with self.v:
             id = self.v.execute("INSERT INTO perioden (name, kilopreis_cent, tag1, tag2, erstellt_am) VALUES (?,?,?,?,?)",
                                 (*werte, jetzt())).lastrowid
-            if mit_stamm:
+            if mit_stamm:  # die Telefonnummer bleibt absichtlich nur im Kundenstamm
                 self.v.execute("""INSERT INTO bestellungen (periode_id, kunde_id, name, notiz)
                     SELECT ?, id, name, notiz FROM kunden WHERE geloescht_am IS NULL AND name <> ''""", (id,))
         return id

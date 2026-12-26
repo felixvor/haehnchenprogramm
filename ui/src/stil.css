@@ -83,7 +83,7 @@ aside{border-right:1px solid var(--linie);display:flex;flex-direction:column;bac
 .halb{display:grid;grid-template-columns:1fr 1fr;gap:32px}
 .p{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;border-bottom:1px solid var(--linie);padding:12px 0}
 .p div{flex:1 1 280px}.p b{font-size:19px;display:block}.p small{font-size:14.5px;color:var(--grau)}.auf{font-weight:600;color:var(--ok);padding:0 8px}
-.st{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:8px;padding:5px 0}
+.st{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.7fr) minmax(0,1.3fr) auto;gap:8px;padding:5px 0}
 .schmal{width:280px}.anzahl{color:var(--grau)}
 
 dialog{border:0;border-radius:14px;padding:24px;width:min(660px,calc(100vw - 24px));color:var(--ink);box-shadow:0 20px 60px #0007}

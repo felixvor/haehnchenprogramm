@@ -48,10 +48,30 @@ def test_kundenstamm_und_neue_periode(api):
     wert(api.kunde_anlegen("", ""))
     p = periode(api)
     assert [(b["name"], b["notiz"]) for b in p["bestellungen"]] == [("Vogt, Karin", "nach 17 Uhr")]
-    wert(api.kunde_speichern(k, "Anders", ""))
+    wert(api.kunde_speichern(k, "Anders", "", ""))
     assert wert(api.stand())["periode"]["bestellungen"][0]["name"] == "Vogt, Karin"
     assert wert(api.stand())["perioden"][0]["bestellungen"] == 0
     assert periode(api, "leer", stamm=False)["bestellungen"] == []
+
+
+def test_telefon_bleibt_im_kundenstamm(api):
+    k = wert(api.kunde_anlegen("Vogt, Karin", "nach 17 Uhr"))
+    wert(api.kunde_speichern(k, "Vogt, Karin", "nach 17 Uhr", " 0171 2345678 "))
+    p = periode(api)
+    assert wert(api.stand())["kunden"][0]["telefon"] == "0171 2345678"
+    assert p["bestellungen"][0]["notiz"] == "nach 17 Uhr"
+    assert "2345678" not in str(p)
+
+
+def test_alte_datenbank_bekommt_telefon(tmp_path):
+    import sqlite3
+    from haehnchen.datenbank import MIGRATIONEN, Datenbank
+    v = sqlite3.connect(tmp_path / "alt.db")
+    v.executescript(MIGRATIONEN[0] + "INSERT INTO kunden (name, notiz) VALUES ('Vogt, Karin', 'x'); PRAGMA user_version = 1;")
+    v.close()
+    d = Datenbank(tmp_path / "alt.db")
+    assert d.kunden() == [{"id": 1, "name": "Vogt, Karin", "notiz": "x", "telefon": ""}]
+    d.schliessen()
 
 
 @pytest.mark.parametrize("args,text", [(("P1", 1150, "a", "b"), "gibt es schon"), ((" ", 1150, "a", "b"), "Namen"), (("x", 0, "a", "b"), "Kilopreis"),

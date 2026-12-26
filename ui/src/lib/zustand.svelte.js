@@ -69,7 +69,7 @@ function speichere(schluessel) {
   clearTimeout(o.uhr)
   offen.delete(schluessel)
   const d = $state.snapshot(o.zeile)
-  const p = o.art === 'b' ? ruf('bestellung_speichern', d) : ruf('kunde_speichern', d.id, d.name, d.notiz)
+  const p = o.art === 'b' ? ruf('bestellung_speichern', d) : ruf('kunde_speichern', d.id, d.name, d.notiz, d.telefon)
   p.then(
     () => (z.fehler = ''),
     (e) => {

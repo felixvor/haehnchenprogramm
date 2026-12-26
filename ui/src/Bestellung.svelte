@@ -70,7 +70,7 @@
     if (!b.name.trim()) return sag('Bitte zuerst einen Namen eintragen.')
     const id = await tu('kunde_anlegen', b.name, b.notiz)
     if (!id) return
-    z.kunden.push({ id, name: b.name.trim(), notiz: b.notiz })
+    z.kunden.push({ id, name: b.name.trim(), notiz: b.notiz, telefon: '' })
     sag(`${b.name} steht jetzt im Kundenstamm.`)
   }
   const uhrzeit = (t) => {

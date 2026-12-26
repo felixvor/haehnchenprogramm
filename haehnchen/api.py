@@ -109,8 +109,8 @@ class Api:
         return self._db.neuer_kunde(name, notiz)
 
     @aufruf
-    def kunde_speichern(self, id, name, notiz):
-        self._db.speichere_kunde(id, name, notiz)
+    def kunde_speichern(self, id, name, notiz, telefon):
+        self._db.speichere_kunde(id, name, notiz, telefon)
 
     # ---------- Bestellungen ----------
     @aufruf
